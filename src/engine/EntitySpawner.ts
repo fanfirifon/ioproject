@@ -1,0 +1,123 @@
+import { Shape } from '../entities/Shape';
+import { Bot } from '../entities/Bot';
+import { MAP, SHAPE_CONFIG, BOT_CONFIG, COLOR_PALETTE } from '../config/Constants';
+import { getRandomShapeType } from '../config/ShapeData';
+
+interface PendingBotRespawn {
+  bot: Bot;
+  respawnTime: number;
+}
+
+export class EntitySpawner {
+  public shapes: Shape[] = [];
+  public bots: Bot[] = [];
+  private pendingBotRespawns: PendingBotRespawn[] = [];
+  private shapeSpawnTimer: number = 0;
+  private shapeIdCounter: number = 0;
+
+  constructor() {
+    this.initBots();
+    this.initShapes();
+  }
+
+  // 1. Oyun Başında 15 Bot Oluştur
+  private initBots(): void {
+    this.bots = [];
+    for (let i = 0; i < BOT_CONFIG.COUNT; i++) {
+      const name = BOT_CONFIG.BOT_NAMES[i % BOT_CONFIG.BOT_NAMES.length]!;
+      const color = COLOR_PALETTE[(i + 1) % COLOR_PALETTE.length]!;
+      const pos = this.getRandomMapPosition(300);
+
+      const bot = new Bot(`bot_${i}`, pos.x, pos.y, name, color);
+      // Rastgele başlangıç seviyesi (1-5 arası çeşitlilik)
+      const startLvl = 1 + Math.floor(Math.random() * 3);
+      for (let l = 1; l < startLvl; l++) {
+        bot.addXP(bot.xpToNextLevel);
+      }
+      this.bots.push(bot);
+    }
+  }
+
+  // 2. Oyun Başında 350 Şekil Dağıt
+  private initShapes(): void {
+    this.shapes = [];
+    for (let i = 0; i < SHAPE_CONFIG.MAX_ENTITIES; i++) {
+      this.spawnSingleShape();
+    }
+  }
+
+  private spawnSingleShape(): void {
+    // %10 ihtimalle harita merkez bölgesine spawn
+    const isCenter = Math.random() < 0.12;
+    let pos: { x: number; y: number };
+
+    if (isCenter) {
+      const angle = Math.random() * Math.PI * 2;
+      const radius = Math.random() * MAP.CENTER_ZONE_RADIUS;
+      pos = {
+        x: MAP.WIDTH / 2 + Math.cos(angle) * radius,
+        y: MAP.HEIGHT / 2 + Math.sin(angle) * radius,
+      };
+    } else {
+      pos = this.getRandomMapPosition(100);
+    }
+
+    const config = getRandomShapeType(isCenter);
+    const shape = new Shape(`shape_${this.shapeIdCounter++}`, pos.x, pos.y, config);
+    this.shapes.push(shape);
+  }
+
+  public getRandomMapPosition(margin: number = 100): { x: number; y: number } {
+    return {
+      x: margin + Math.random() * (MAP.WIDTH - margin * 2),
+      y: margin + Math.random() * (MAP.HEIGHT - margin * 2),
+    };
+  }
+
+  public update(dt: number): void {
+    const now = performance.now();
+
+    // 1. Ölü Şekilleri Temizle ve Eksikleri Doldur
+    this.shapes = this.shapes.filter(s => s.active);
+
+    this.shapeSpawnTimer += dt * 1000;
+    if (this.shapeSpawnTimer >= SHAPE_CONFIG.RESPAWN_INTERVAL_MS) {
+      this.shapeSpawnTimer = 0;
+      const needed = SHAPE_CONFIG.MAX_ENTITIES - this.shapes.length;
+      const toSpawn = Math.min(SHAPE_CONFIG.RESPAWN_BATCH, needed);
+
+      for (let i = 0; i < toSpawn; i++) {
+        this.spawnSingleShape();
+      }
+    }
+
+    // 2. Ölü Botları Takip Et ve Yeniden Doğur (Respawn)
+    for (let i = 0; i < this.bots.length; i++) {
+      const bot = this.bots[i]!;
+      if (!bot.active) {
+        // Yeniden doğma listesine ekle
+        const delay = BOT_CONFIG.RESPAWN_DELAY_MIN_MS + Math.random() * (BOT_CONFIG.RESPAWN_DELAY_MAX_MS - BOT_CONFIG.RESPAWN_DELAY_MIN_MS);
+        this.pendingBotRespawns.push({
+          bot,
+          respawnTime: now + delay,
+        });
+      }
+    }
+
+    // Yeniden doğacak botları işle
+    this.pendingBotRespawns = this.pendingBotRespawns.filter(item => {
+      if (now >= item.respawnTime) {
+        const pos = this.getRandomMapPosition(400);
+        item.bot.x = pos.x;
+        item.bot.y = pos.y;
+        item.bot.health = item.bot.maxHealth;
+        item.bot.active = true;
+        item.bot.vx = 0;
+        item.bot.vy = 0;
+        item.bot.state = 'wander';
+        return false; // Listeden çıkar
+      }
+      return true;
+    });
+  }
+}

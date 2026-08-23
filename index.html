@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#0b0f19" />
+    <title>SurvIO - 2D Hayatta Kalma & Evrim Arenası</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800;900&family=Ubuntu:wght@400;500;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body class="bg-[#0b0f19] text-white font-game select-none overflow-hidden touch-none w-screen h-screen">
+    <!-- ANA CANVAS -->
+    <canvas id="gameCanvas" class="block w-full h-full touch-none cursor-crosshair"></canvas>
+
+    <!-- PORTRAIT ORIENTATION ENFORCEMENT OVERLAY -->
+    <div
+      id="portraitOverlay"
+      class="hidden fixed inset-0 z-50 bg-[#0b0f19]/95 backdrop-blur-md flex flex-col items-center justify-center text-center p-6 text-white"
+    >
+      <div class="phone-rotate-anim mb-6 text-6xl">
+        📱 ➔ 🔄
+      </div>
+      <h2 class="text-2xl sm:text-3xl font-extrabold text-yellow-400 mb-2">
+        Lütfen Telefonunuzu Yatay Çevirin
+      </h2>
+      <p class="text-gray-300 max-w-sm text-sm sm:text-base leading-relaxed">
+        SurvIO en iyi deneyim için yatay ekran modunda (Landscape) çalışır.
+      </p>
+    </div>
+
+    <!-- GİRİŞ EKRANI (LOGIN SCREEN) -->
+    <div
+      id="loginOverlay"
+      class="fixed inset-0 z-40 bg-[#070a13]/85 backdrop-blur-sm flex items-center justify-center p-4"
+    >
+      <div
+        class="bg-[#111827]/90 border border-cyan-500/30 rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl shadow-cyan-950/50 flex flex-col items-center gap-5 text-center relative overflow-hidden backdrop-blur-xl"
+      >
+        <!-- Arka plan parıltısı -->
+        <div class="absolute -top-24 -left-24 w-48 h-48 bg-cyan-500/20 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="absolute -bottom-24 -right-24 w-48 h-48 bg-purple-500/20 rounded-full blur-3xl pointer-events-none"></div>
+
+        <!-- Logo & Başlık -->
+        <div class="flex flex-col items-center">
+          <div class="flex items-center gap-2 mb-1">
+            <span class="text-4xl animate-bounce">🛡️</span>
+            <h1 class="text-4xl sm:text-5xl font-black tracking-wider bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-400 bg-clip-text text-transparent drop-shadow-md">
+              Surv<span class="text-yellow-400">IO</span>
+            </h1>
+          </div>
+          <p class="text-xs sm:text-sm text-cyan-200/70 font-medium">
+            2D Hayatta Kalma & Tank Evrim Arenası
+          </p>
+        </div>
+
+        <!-- İsim Girişi -->
+        <div class="w-full flex flex-col items-start gap-1.5 text-left">
+          <label for="usernameInput" class="text-xs font-semibold text-gray-300 uppercase tracking-wider">
+            Savaşçı Adı
+          </label>
+          <div class="relative w-full">
+            <input
+              id="usernameInput"
+              type="text"
+              maxlength="15"
+              value="Survivor"
+              placeholder="Adınızı girin..."
+              class="w-full bg-[#1f293d]/90 border-2 border-cyan-500/40 focus:border-cyan-400 rounded-xl px-4 py-3 text-white font-bold text-base outline-none transition-all placeholder-gray-500 shadow-inner"
+            />
+            <span class="absolute right-3 top-3 text-xs text-gray-400 font-mono">15</span>
+          </div>
+        </div>
+
+        <!-- Renk Seçimi -->
+        <div class="w-full flex flex-col items-start gap-2 text-left">
+          <label class="text-xs font-semibold text-gray-300 uppercase tracking-wider">
+            Gövde Rengi Seçimi
+          </label>
+          <div id="colorPalette" class="grid grid-cols-8 gap-2 w-full">
+            <!-- Renk butonları JS ile doldurulacak veya burada -->
+          </div>
+        </div>
+
+        <!-- Kontrol Bilgi Kutusu -->
+        <div class="w-full bg-[#0b0f19]/80 border border-gray-700/50 rounded-xl p-3 text-xs text-gray-300 space-y-1 text-left">
+          <div class="font-bold text-cyan-400 mb-1 flex items-center gap-1">
+            <span>🎮</span> Nasıl Oynanır?
+          </div>
+          <div class="grid grid-cols-2 gap-x-2 text-[11px] text-gray-300">
+            <div><b class="text-white">WASD / Ok:</b> Hareket</div>
+            <div><b class="text-white">Fare:</b> Nişan & Ateş</div>
+            <div><b class="text-white">1 - 8:</b> Stat Geliştir</div>
+            <div><b class="text-white">E:</b> Oto-Ateş | <b class="text-white">C:</b> Oto-Dönüş</div>
+          </div>
+          <div class="text-[10px] text-yellow-300/80 pt-1">
+            📱 Mobilde: Sol ekran joystick (hareket), Sağ ekran joystick (nişan/ateş)
+          </div>
+        </div>
+
+        <!-- Oyuna Başla Butonu -->
+        <button
+          id="btnStartGame"
+          type="button"
+          class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-black text-lg uppercase tracking-wider shadow-lg shadow-emerald-500/30 hover:shadow-emerald-400/50 active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-2"
+        >
+          <span>⚔️</span>
+          <span>Arenaya Katıl</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- OYUN BİTTİ (GAME OVER) MODAL -->
+    <div
+      id="gameOverModal"
+      class="hidden fixed inset-0 z-40 bg-[#070a13]/90 backdrop-blur-md flex items-center justify-center p-4"
+    >
+      <div
+        class="bg-[#111827]/95 border-2 border-red-500/40 rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl shadow-red-950/60 flex flex-col items-center gap-5 text-center relative overflow-hidden"
+      >
+        <div class="text-5xl animate-bounce">💀</div>
+        <div>
+          <h2 class="text-3xl sm:text-4xl font-black text-red-500 uppercase tracking-wide">
+            Elendin!
+          </h2>
+          <p id="gameOverKilledBy" class="text-sm text-gray-400 mt-1">
+            Seni alt eden: <span class="text-white font-bold">Bilinmeyen Düşman</span>
+          </p>
+        </div>
+
+        <!-- İstatistik Tablosu -->
+        <div class="w-full bg-[#0b0f19]/90 border border-gray-800 rounded-2xl p-4 grid grid-cols-2 gap-3 text-left">
+          <div class="bg-gray-800/40 p-2.5 rounded-xl">
+            <div class="text-[11px] text-gray-400 uppercase font-semibold">Ulaşılan Seviye</div>
+            <div id="statFinalLevel" class="text-xl font-black text-yellow-400">Lv 1</div>
+          </div>
+          <div class="bg-gray-800/40 p-2.5 rounded-xl">
+            <div class="text-[11px] text-gray-400 uppercase font-semibold">Toplam Skor (XP)</div>
+            <div id="statFinalScore" class="text-xl font-black text-cyan-400">0</div>
+          </div>
+          <div class="bg-gray-800/40 p-2.5 rounded-xl">
+            <div class="text-[11px] text-gray-400 uppercase font-semibold">Öldürülen Düşman</div>
+            <div id="statFinalKills" class="text-xl font-black text-emerald-400">0</div>
+          </div>
+          <div class="bg-gray-800/40 p-2.5 rounded-xl">
+            <div class="text-[11px] text-gray-400 uppercase font-semibold">Hayatta Kalma</div>
+            <div id="statFinalTime" class="text-xl font-black text-purple-400">00:00</div>
+          </div>
+        </div>
+
+        <!-- Yeniden Doğ Butonu -->
+        <button
+          id="btnRespawn"
+          type="button"
+          class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-yellow-500 via-amber-500 to-orange-500 hover:from-yellow-400 hover:to-orange-400 text-slate-950 font-black text-lg uppercase tracking-wider shadow-lg shadow-amber-500/30 hover:shadow-amber-400/50 active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-2"
+        >
+          <span>🔄</span>
+          <span>Yeniden Doğ</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- MOBİL BUTONLAR VE DOKUNMATİK ARAYÜZ KATMANI (HUD ÜSTÜ) -->
+    <div id="mobileControls" class="pointer-events-none fixed inset-0 z-30 hidden">
+      <!-- Sağ Üst: Mobil Auto-Fire Toggle Butonu -->
+      <button
+        id="btnMobileAutoFire"
+        class="pointer-events-auto absolute top-4 right-4 bg-gray-900/80 border border-cyan-500/50 text-cyan-300 active:bg-cyan-500 active:text-black rounded-xl px-3 py-2 text-xs font-bold shadow-lg backdrop-blur flex items-center gap-1.5 transition-all select-none"
+      >
+        <span>🔥</span>
+        <span id="mobileAutoFireText">Oto-Ateş: KAPALI</span>
+      </button>
+
+      <!-- Sağ Üst Yanı: Mobil Fullscreen Butonu -->
+      <button
+        id="btnMobileFullscreen"
+        class="pointer-events-auto absolute top-4 right-36 bg-gray-900/80 border border-gray-700 text-gray-300 active:bg-gray-700 rounded-xl p-2 text-xs shadow-lg backdrop-blur select-none"
+        title="Tam Ekran"
+      >
+        ⛶
+      </button>
+    </div>
+
+    <!-- SINIF EVRİM PANELİ (TIER 2 & 3 SEÇİM PANELİ - DOM ÜZERİ HIZLI TIKLAMA) -->
+    <div
+      id="evolutionOverlay"
+      class="hidden pointer-events-auto fixed top-6 left-1/2 -translate-x-1/2 z-30 bg-gray-950/90 border-2 border-cyan-500/70 rounded-2xl p-3 shadow-2xl backdrop-blur-md flex flex-col items-center gap-2 animate-fade-in"
+    >
+      <div class="text-xs font-black uppercase text-yellow-400 tracking-wider flex items-center gap-1">
+        <span>⚡</span> Sınıfını Seç ve Evril!
+      </div>
+      <div id="evolutionCards" class="flex items-center gap-2">
+        <!-- JS ile 4 sınıf kartı doldurulur -->
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
