@@ -85,24 +85,14 @@ export class Bullet extends Entity {
   public override render(ctx: CanvasRenderingContext2D): void {
     if (!this.active) return;
 
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, Math.min(1, this.alpha));
-
-    if (this.damageFlashTimer > 0) {
-      ctx.fillStyle = '#ffffff';
-    } else {
-      ctx.fillStyle = this.ownerColor;
-    }
-
+    ctx.fillStyle = this.damageFlashTimer > 0 ? '#ffffff' : this.ownerColor;
     ctx.beginPath();
     ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = Math.max(1.5, this.radius * 0.18);
+    ctx.lineWidth = 1.8;
     ctx.stroke();
-
-    ctx.restore();
   }
 }
 

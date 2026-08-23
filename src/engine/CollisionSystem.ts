@@ -42,8 +42,8 @@ export class CollisionSystem {
       const queryRange = {
         x: bullet.x,
         y: bullet.y,
-        halfWidth: bullet.radius + 50,
-        halfHeight: bullet.radius + 50,
+        halfWidth: bullet.radius + 32,
+        halfHeight: bullet.radius + 32,
       };
       const candidates = quadTree.query(queryRange, this.queryBuffer) as (SpatialEntity & Entity)[];
 
@@ -70,7 +70,7 @@ export class CollisionSystem {
       if (!char.active) continue;
 
       const candidates = quadTree.query(
-        { x: char.x, y: char.y, halfWidth: char.radius + 80, halfHeight: char.radius + 80 },
+        { x: char.x, y: char.y, halfWidth: char.radius + 60, halfHeight: char.radius + 60 },
         this.queryBuffer
       ) as (SpatialEntity & Entity)[];
 
@@ -99,27 +99,30 @@ export class CollisionSystem {
             const shapeBodyDmg = shape.bodyDamage;
 
             const shapeDied = shape.takeDamage(charBodyDmg, char);
-            this.particles.addFloatingText(shape.x, shape.y, `-${Math.round(charBodyDmg)}`, '#ef4444', 13);
-            shape.applyKnockback(nx * 120, ny * 120);
+            shape.applyKnockback(nx * 100, ny * 100);
 
             const charDied = char.takeDamage(shapeBodyDmg, shape);
-            this.particles.addFloatingText(char.x, char.y, `-${Math.round(shapeBodyDmg)}`, '#f97316', 14);
 
             if (char === player) {
+              this.particles.addFloatingText(shape.x, shape.y, `-${Math.round(charBodyDmg)}`, '#ef4444', 12);
+              this.particles.addFloatingText(char.x, char.y, `-${Math.round(shapeBodyDmg)}`, '#f97316', 13);
               this.audio.playHit();
             }
 
             if (shapeDied) {
               this.awardXP(char, shape.xpValue, player);
-              this.particles.emitShapeBreak(shape.x, shape.y, shape.color, shape.strokeColor, shape.sides, 10, shape.radius);
-              this.audio.playXPPickup();
+              if (char === player || Math.hypot(shape.x - player.x, shape.y - player.y) < 600) {
+                this.particles.emitShapeBreak(shape.x, shape.y, shape.color, shape.strokeColor, shape.sides, 6, shape.radius);
+                if (char === player) {
+                  this.audio.playXPPickup();
+                }
+              }
             }
 
             if (charDied) {
               this.handleCharacterDeath(char, shape.shapeType, player, onPlayerDeath);
             }
           } else if (target.type === 'player' || target.type === 'bot') {
-            // Çift hesaplamayı önle
             if (char.id > target.id) continue;
 
             const otherChar = target as Player;
@@ -163,12 +166,12 @@ export class CollisionSystem {
     bullet.takeDamage(targetDmg * 0.5);
     const targetDied = target.takeDamage(bulletDmg, bullet);
 
-    this.particles.emitBulletImpact(bullet.x, bullet.y, bullet.ownerColor, angle);
-    this.particles.addFloatingText(target.x, target.y, `-${Math.round(bulletDmg)}`, '#ef4444', 13);
-
     const owner: Player | undefined = bullet.ownerId === player.id ? player : bots.find(b => b.id === bullet.ownerId);
+    const isPlayerInvolved = owner === player || target === player;
 
-    if (owner === player || target === player) {
+    if (isPlayerInvolved) {
+      this.particles.emitBulletImpact(bullet.x, bullet.y, bullet.ownerColor, angle);
+      this.particles.addFloatingText(target.x, target.y, `-${Math.round(bulletDmg)}`, '#ef4444', 12);
       this.audio.playHit();
     }
 
@@ -178,8 +181,12 @@ export class CollisionSystem {
         if (owner) {
           this.awardXP(owner, s.xpValue, player);
         }
-        this.particles.emitShapeBreak(s.x, s.y, s.color, s.strokeColor, s.sides, 10, s.radius);
-        this.audio.playXPPickup();
+        if (isPlayerInvolved || Math.hypot(s.x - player.x, s.y - player.y) < 600) {
+          this.particles.emitShapeBreak(s.x, s.y, s.color, s.strokeColor, s.sides, 6, s.radius);
+          if (owner === player) {
+            this.audio.playXPPickup();
+          }
+        }
       } else if (target.type === 'player' || target.type === 'bot') {
         const victim = target as Player;
         if (owner) {
@@ -193,10 +200,10 @@ export class CollisionSystem {
   private awardXP(receiver: Player, amount: number, player: Player): void {
     const leveledUp = receiver.addXP(amount);
     if (receiver === player) {
-      this.particles.addFloatingText(receiver.x, receiver.y - 30, `+${amount} XP`, '#38bdf8', 15);
+      this.particles.addFloatingText(receiver.x, receiver.y - 25, `+${amount} XP`, '#38bdf8', 14);
       if (leveledUp) {
         this.particles.emitLevelUp(receiver.x, receiver.y);
-        this.particles.addFloatingText(receiver.x, receiver.y - 50, 'SEVİYE ATLADIN!', '#facc15', 18);
+        this.particles.addFloatingText(receiver.x, receiver.y - 45, 'SEVİYE ATLADIN!', '#facc15', 16);
         this.audio.playLevelUp();
       }
     }
@@ -221,7 +228,7 @@ export class CollisionSystem {
     }
 
     if (killer === player) {
-      this.particles.addFloatingText(killer.x, killer.y - 70, `☠️ +${rewardXP} XP (LEŞ!)`, '#10b981', 19);
+      this.particles.addFloatingText(killer.x, killer.y - 60, `☠️ +${rewardXP} XP (LEŞ!)`, '#10b981', 17);
     }
   }
 
@@ -231,8 +238,10 @@ export class CollisionSystem {
     player: Player,
     onPlayerDeath: (killedBy: string) => void
   ): void {
-    this.particles.emitDeath(victim.x, victim.y, victim.color);
-    this.audio.playExplosion();
+    if (victim === player || Math.hypot(victim.x - player.x, victim.y - player.y) < 800) {
+      this.particles.emitDeath(victim.x, victim.y, victim.color);
+      this.audio.playExplosion();
+    }
 
     if (victim === player) {
       this.audio.playDeath();

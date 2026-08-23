@@ -34,7 +34,7 @@ export class Game {
 
   constructor(canvas: HTMLCanvasElement, playerName: string, playerColor: string) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d', { alpha: false })!;
+    this.ctx = canvas.getContext('2d', { alpha: false, desynchronized: true })!;
 
     this.camera = new Camera();
     this.quadTree = new QuadTree();
@@ -289,10 +289,6 @@ export class Game {
       const s = this.spawner.shapes[i]!;
       if (s.active) this.quadTree.insert(s);
     }
-    for (let i = 0; i < activeBullets.length; i++) {
-      const bl = activeBullets[i]!;
-      if (bl.active) this.quadTree.insert(bl);
-    }
 
     // 5. Oyuncu Kontrolleri & Hareketi
     if (this.player.active) {
@@ -329,13 +325,13 @@ export class Game {
       const bot = this.spawner.bots[i]!;
       if (bot.active) {
         const nearby = this.quadTree.query(
-          { x: bot.x, y: bot.y, halfWidth: 450, halfHeight: 450 },
+          { x: bot.x, y: bot.y, halfWidth: 380, halfHeight: 380 },
           []
         ) as any[];
 
         bot.updateAI(dt, nearby, this.player, this.bulletPool, (pitchMod, isHeavy) => {
           const distToPlayer = Math.hypot(bot.x - this.player.x, bot.y - this.player.y);
-          if (distToPlayer < 700) {
+          if (distToPlayer < 380) {
             this.audio.playShoot(pitchMod, isHeavy);
           }
         });

@@ -12,7 +12,7 @@ export interface Particle {
   strokeColor?: string;
   rotation: number;
   vRot: number;
-  sides: number; // 0 = daire/kıvılcım, 3 = üçgen, 4 = kare, 5 = beşgen
+  sides: number;
   alpha: number;
   active: boolean;
 }
@@ -32,11 +32,10 @@ export interface FloatingText {
 export class ParticleSystem {
   private particles: Particle[] = [];
   private texts: FloatingText[] = [];
-  private readonly MAX_PARTICLES = 600;
-  private readonly MAX_TEXTS = 60;
+  private readonly MAX_PARTICLES = 300; // Optimize havuz boyutu
+  private readonly MAX_TEXTS = 35;
 
   constructor() {
-    // Parçacık havuzunu önceden doldur (GC optimizasyonu)
     for (let i = 0; i < this.MAX_PARTICLES; i++) {
       this.particles.push({
         x: 0,
@@ -45,7 +44,7 @@ export class ParticleSystem {
         vy: 0,
         life: 0,
         maxLife: 1,
-        size: 5,
+        size: 4,
         color: '#ffffff',
         rotation: 0,
         vRot: 0,
@@ -55,7 +54,6 @@ export class ParticleSystem {
       });
     }
 
-    // Kayan yazı havuzu
     for (let i = 0; i < this.MAX_TEXTS; i++) {
       this.texts.push({
         x: 0,
@@ -65,7 +63,7 @@ export class ParticleSystem {
         color: '#ffffff',
         life: 0,
         maxLife: 1,
-        size: 14,
+        size: 13,
         active: false,
       });
     }
@@ -89,88 +87,88 @@ export class ParticleSystem {
     return null;
   }
 
-  // 1. Şekil Kırılma Parçacıkları (Geometrik parçalar)
+  // 1. Şekil Kırılma Parçacıkları (Sadece 5-6 hafif kıvılcım)
   public emitShapeBreak(
     x: number,
     y: number,
     color: string,
     strokeColor: string,
     sides: number,
-    count: number = 8,
-    radius: number = 20
+    count: number = 6,
+    radius: number = 18
   ): void {
-    for (let i = 0; i < count; i++) {
+    const toSpawn = Math.min(count, 6);
+    for (let i = 0; i < toSpawn; i++) {
       const p = this.getFreeParticle();
       if (!p) break;
 
-      const angle = (Math.PI * 2 / count) * i + (Math.random() - 0.5);
-      const speed = 70 + Math.random() * 140;
+      const angle = (Math.PI * 2 / toSpawn) * i + (Math.random() - 0.5) * 0.5;
+      const speed = 70 + Math.random() * 120;
 
       p.active = true;
-      p.x = x + Math.cos(angle) * (radius * 0.3);
-      p.y = y + Math.sin(angle) * (radius * 0.3);
+      p.x = x;
+      p.y = y;
       p.vx = Math.cos(angle) * speed;
       p.vy = Math.sin(angle) * speed;
-      p.size = (radius * 0.35) + Math.random() * (radius * 0.25);
+      p.size = Math.max(3, radius * 0.28);
       p.color = color;
       p.strokeColor = strokeColor;
       p.sides = sides;
       p.rotation = Math.random() * Math.PI * 2;
-      p.vRot = (Math.random() - 0.5) * 8;
-      p.life = 0.4 + Math.random() * 0.4;
+      p.vRot = (Math.random() - 0.5) * 6;
+      p.life = 0.35 + Math.random() * 0.25;
       p.maxLife = p.life;
       p.alpha = 1;
     }
   }
 
-  // 2. Oyuncu / Bot Ölüm Patlaması
+  // 2. Ölüm / Patlama Parçacıkları
   public emitDeath(x: number, y: number, color: string): void {
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 12; i++) {
       const p = this.getFreeParticle();
       if (!p) break;
 
       const angle = Math.random() * Math.PI * 2;
-      const speed = 100 + Math.random() * 250;
+      const speed = 90 + Math.random() * 180;
 
       p.active = true;
       p.x = x;
       p.y = y;
       p.vx = Math.cos(angle) * speed;
       p.vy = Math.sin(angle) * speed;
-      p.size = 6 + Math.random() * 12;
+      p.size = 5 + Math.random() * 8;
       p.color = color;
       p.strokeColor = '#ffffff';
-      p.sides = Math.random() < 0.5 ? 0 : 4;
-      p.rotation = Math.random() * Math.PI * 2;
-      p.vRot = (Math.random() - 0.5) * 10;
-      p.life = 0.6 + Math.random() * 0.5;
+      p.sides = 0;
+      p.rotation = 0;
+      p.vRot = 0;
+      p.life = 0.45 + Math.random() * 0.3;
       p.maxLife = p.life;
       p.alpha = 1;
     }
   }
 
-  // 3. Mermi Vuruş Kıvılcımları
+  // 3. Mermi Vuruş Kıvılcımları (Sadece 2 hafif kıvılcım)
   public emitBulletImpact(x: number, y: number, color: string, hitAngle: number): void {
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 2; i++) {
       const p = this.getFreeParticle();
       if (!p) break;
 
-      const spread = (Math.random() - 0.5) * 1.5;
-      const angle = hitAngle + Math.PI + spread;
-      const speed = 50 + Math.random() * 120;
+      const angle = hitAngle + Math.PI + (Math.random() - 0.5) * 1.0;
+      const speed = 40 + Math.random() * 80;
 
       p.active = true;
       p.x = x;
       p.y = y;
       p.vx = Math.cos(angle) * speed;
       p.vy = Math.sin(angle) * speed;
-      p.size = 3 + Math.random() * 4;
+      p.size = 2.5 + Math.random() * 2.5;
       p.color = color;
       p.strokeColor = undefined;
       p.sides = 0;
       p.rotation = 0;
       p.vRot = 0;
-      p.life = 0.2 + Math.random() * 0.2;
+      p.life = 0.15 + Math.random() * 0.15;
       p.maxLife = p.life;
       p.alpha = 1;
     }
@@ -178,48 +176,47 @@ export class ParticleSystem {
 
   // 4. Seviye Atlama Parıltı Efekti
   public emitLevelUp(x: number, y: number): void {
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 16; i++) {
       const p = this.getFreeParticle();
       if (!p) break;
 
-      const angle = (Math.PI * 2 / 30) * i;
-      const speed = 120 + Math.random() * 150;
+      const angle = (Math.PI * 2 / 16) * i;
+      const speed = 100 + Math.random() * 120;
 
       p.active = true;
       p.x = x;
       p.y = y;
       p.vx = Math.cos(angle) * speed;
       p.vy = Math.sin(angle) * speed;
-      p.size = 5 + Math.random() * 6;
+      p.size = 4 + Math.random() * 4;
       p.color = Math.random() < 0.5 ? '#facc15' : '#38bdf8';
       p.strokeColor = '#ffffff';
       p.sides = 0;
       p.rotation = 0;
       p.vRot = 0;
-      p.life = 0.7 + Math.random() * 0.4;
+      p.life = 0.5 + Math.random() * 0.3;
       p.maxLife = p.life;
       p.alpha = 1;
     }
   }
 
   // 5. Kayan Hasar / XP Sayısı
-  public addFloatingText(x: number, y: number, text: string, color: string, size: number = 14): void {
+  public addFloatingText(x: number, y: number, text: string, color: string, size: number = 13): void {
     const t = this.getFreeText();
     if (!t) return;
 
     t.active = true;
-    t.x = x + (Math.random() - 0.5) * 16;
-    t.y = y - 10 + (Math.random() - 0.5) * 10;
-    t.vy = -45 - Math.random() * 20;
+    t.x = x + (Math.random() - 0.5) * 12;
+    t.y = y - 8 + (Math.random() - 0.5) * 8;
+    t.vy = -35 - Math.random() * 15;
     t.text = text;
     t.color = color;
     t.size = size;
-    t.life = 0.7;
-    t.maxLife = 0.7;
+    t.life = 0.55;
+    t.maxLife = 0.55;
   }
 
   public update(dt: number): void {
-    // Parçacıkları güncelle
     for (let i = 0; i < this.MAX_PARTICLES; i++) {
       const p = this.particles[i]!;
       if (!p.active) continue;
@@ -230,16 +227,13 @@ export class ParticleSystem {
         continue;
       }
 
-      // Sürtünme ve hareket
-      p.vx *= 0.95;
-      p.vy *= 0.95;
+      p.vx *= 0.92;
+      p.vy *= 0.92;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      p.rotation += p.vRot * dt;
       p.alpha = p.life / p.maxLife;
     }
 
-    // Kayan yazıları güncelle
     for (let i = 0; i < this.MAX_TEXTS; i++) {
       const t = this.texts[i]!;
       if (!t.active) continue;
@@ -251,75 +245,38 @@ export class ParticleSystem {
       }
 
       t.y += t.vy * dt;
-      t.vy *= 0.96;
+      t.vy *= 0.94;
     }
   }
 
   public render(ctx: CanvasRenderingContext2D, camera: Camera): void {
-    // Parçacıkları çiz
+    // 1. Parçacıkları Çiz (Hafif tek geçiş)
     for (let i = 0; i < this.MAX_PARTICLES; i++) {
       const p = this.particles[i]!;
       if (!p.active || !camera.isVisible(p.x, p.y, p.size * 2)) continue;
 
-      ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, p.alpha));
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.rotation);
-
-      if (p.sides === 0) {
-        // Dairesel kıvılcım
-        ctx.beginPath();
-        ctx.arc(0, 0, p.size, 0, Math.PI * 2);
-        ctx.fillStyle = p.color;
-        ctx.fill();
-        if (p.strokeColor) {
-          ctx.strokeStyle = p.strokeColor;
-          ctx.lineWidth = 1.5;
-          ctx.stroke();
-        }
-      } else {
-        // Geometrik parça
-        ctx.beginPath();
-        for (let s = 0; s < p.sides; s++) {
-          const angle = (Math.PI * 2 / p.sides) * s - Math.PI / 2;
-          const px = p.size * Math.cos(angle);
-          const py = p.size * Math.sin(angle);
-          s === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
-        }
-        ctx.closePath();
-        ctx.fillStyle = p.color;
-        ctx.fill();
-        if (p.strokeColor) {
-          ctx.strokeStyle = p.strokeColor;
-          ctx.lineWidth = 2;
-          ctx.stroke();
-        }
-      }
-
-      ctx.restore();
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
     }
 
-    // Kayan hasar ve XP yazılarını çiz
+    // 2. Kayan Yazıları Çiz (Tek seferde font tanımı, strokeText kaldırıldı)
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    ctx.font = 'bold 12px "Plus Jakarta Sans", sans-serif';
 
     for (let i = 0; i < this.MAX_TEXTS; i++) {
       const t = this.texts[i]!;
       if (!t.active || !camera.isVisible(t.x, t.y, 40)) continue;
 
       const alpha = Math.min(1, t.life / (t.maxLife * 0.7));
-      ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.font = `900 ${t.size}px 'Rubik', sans-serif`;
-
-      // Yazı gölgesi (okunabilirlik)
-      ctx.strokeStyle = '#000000';
-      ctx.lineWidth = 3;
-      ctx.strokeText(t.text, t.x, t.y);
-
       ctx.fillStyle = t.color;
       ctx.fillText(t.text, t.x, t.y);
-      ctx.restore();
     }
+
+    ctx.globalAlpha = 1.0;
   }
 }
