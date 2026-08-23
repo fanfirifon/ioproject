@@ -19,6 +19,7 @@ export class CollisionSystem {
   private particles: ParticleSystem;
   private audio: AudioManager;
   public killFeed: KillFeedEntry[] = [];
+  private queryBuffer: SpatialEntity[] = [];
 
   constructor(particles: ParticleSystem, audio: AudioManager) {
     this.particles = particles;
@@ -44,14 +45,13 @@ export class CollisionSystem {
         halfWidth: bullet.radius + 50,
         halfHeight: bullet.radius + 50,
       };
-      const candidates = quadTree.query(queryRange, []) as (SpatialEntity & Entity)[];
+      const candidates = quadTree.query(queryRange, this.queryBuffer) as (SpatialEntity & Entity)[];
 
       for (let j = 0; j < candidates.length; j++) {
         const target = candidates[j]!;
         if (!bullet.active || !target.active) continue;
         if (target.id === bullet.ownerId || target.id === bullet.id) continue;
 
-        // Daire Çarpışması Kontrolü
         const dx = target.x - bullet.x;
         const dy = target.y - bullet.y;
         const distSq = dx * dx + dy * dy;
@@ -63,37 +63,7 @@ export class CollisionSystem {
       }
     }
 
-    // 2. Mermi ↔ Mermi Çarpışması (Sadece yakın mermiler)
-    for (let i = 0; i < bullets.length; i++) {
-      const b1 = bullets[i]!;
-      if (!b1.active) continue;
-
-      const nearby = quadTree.query(
-        { x: b1.x, y: b1.y, halfWidth: b1.radius + 30, halfHeight: b1.radius + 30 },
-        []
-      ) as (SpatialEntity & Entity)[];
-
-      for (let j = 0; j < nearby.length; j++) {
-        const b2 = nearby[j]!;
-        if (!b1.active || !b2.active || b2.type !== 'bullet' || b2.id === b1.id) continue;
-        const bullet2 = b2 as Bullet;
-        if (b1.ownerId === bullet2.ownerId) continue;
-
-        const dx = bullet2.x - b1.x;
-        const dy = bullet2.y - b1.y;
-        const distSq = dx * dx + dy * dy;
-        const minDist = b1.radius + bullet2.radius;
-
-        if (distSq <= minDist * minDist) {
-          const dmg = Math.min(b1.penetration, bullet2.penetration);
-          b1.takeDamage(dmg);
-          bullet2.takeDamage(dmg);
-          this.particles.emitBulletImpact((b1.x + bullet2.x) / 2, (b1.y + bullet2.y) / 2, '#ffffff', Math.atan2(dy, dx));
-        }
-      }
-    }
-
-    // 3. Karakterler ↔ Şekiller ve Karakterler ↔ Karakterler Çarpışması (Spatial Query)
+    // 2. Karakterler ↔ Şekiller ve Karakterler ↔ Karakterler Çarpışması
     const characters: Player[] = [player, ...bots];
     for (let i = 0; i < characters.length; i++) {
       const char = characters[i]!;
@@ -101,7 +71,7 @@ export class CollisionSystem {
 
       const candidates = quadTree.query(
         { x: char.x, y: char.y, halfWidth: char.radius + 80, halfHeight: char.radius + 80 },
-        []
+        this.queryBuffer
       ) as (SpatialEntity & Entity)[];
 
       for (let j = 0; j < candidates.length; j++) {
@@ -149,6 +119,9 @@ export class CollisionSystem {
               this.handleCharacterDeath(char, shape.shapeType, player, onPlayerDeath);
             }
           } else if (target.type === 'player' || target.type === 'bot') {
+            // Çift hesaplamayı önle
+            if (char.id > target.id) continue;
+
             const otherChar = target as Player;
             const dmg1 = char.getEffectiveBodyDamage();
             const dmg2 = otherChar.getEffectiveBodyDamage();

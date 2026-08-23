@@ -12,6 +12,8 @@ export interface SpatialEntity {
   x: number;
   y: number;
   radius: number;
+  queryTag?: number;
+  active: boolean;
   [key: string]: any;
 }
 
@@ -31,16 +33,16 @@ export function aabbIntersectsCircle(box: AABB, circle: SpatialEntity): boolean 
 }
 
 /**
- * Ultra-Fast, Zero-Allocation Spatial Hash Grid.
- * QuadTree interface uyumludur; recursion, derinlik ve bellek sızıntısı risklerini sıfıra indirir.
+ * Sıfır Tahsisli, Ultra Hızlı Spatial Grid.
+ * Her karede 0 GC çöpü üretir, Map/Hash tablosu kullanmaz, integer queryTag ile çalışır.
  */
 export class QuadTree {
-  private cellSize: number = 250;
+  private cellSize: number = 300;
   private cols: number;
   private rows: number;
   private grid: SpatialEntity[][];
-  private queriedMarker: number = 0;
-  private entityQueryMarks: Map<string, number> = new Map();
+  private currentQueryTag: number = 0;
+  private sharedResultBuffer: SpatialEntity[] = [];
 
   constructor(_boundary?: AABB, _depth: number = 0) {
     this.cols = Math.ceil(MAP.WIDTH / this.cellSize) + 1;
@@ -61,11 +63,6 @@ export class QuadTree {
     const totalCells = this.grid.length;
     for (let i = 0; i < totalCells; i++) {
       this.grid[i]!.length = 0;
-    }
-    this.queriedMarker++;
-    if (this.queriedMarker > 1000000) {
-      this.queriedMarker = 1;
-      this.entityQueryMarks.clear();
     }
   }
 
@@ -90,13 +87,19 @@ export class QuadTree {
     return true;
   }
 
-  public query(range: AABB, found: SpatialEntity[] = []): SpatialEntity[] {
+  public query(range: AABB, found?: SpatialEntity[]): SpatialEntity[] {
+    const results = found || this.sharedResultBuffer;
+    results.length = 0;
+
     const minX = Math.max(0, Math.floor((range.x - range.halfWidth) / this.cellSize));
     const maxX = Math.min(this.cols - 1, Math.floor((range.x + range.halfWidth) / this.cellSize));
     const minY = Math.max(0, Math.floor((range.y - range.halfHeight) / this.cellSize));
     const maxY = Math.min(this.rows - 1, Math.floor((range.y + range.halfHeight) / this.cellSize));
 
-    const currentMark = ++this.queriedMarker;
+    const tag = ++this.currentQueryTag;
+    if (this.currentQueryTag > 2000000000) {
+      this.currentQueryTag = 1;
+    }
 
     for (let cy = minY; cy <= maxY; cy++) {
       const rowOffset = cy * this.cols;
@@ -109,19 +112,19 @@ export class QuadTree {
           const item = cell[i]!;
           if (!item.active) continue;
 
-          // Çift eklemeyi engelle
-          if (this.entityQueryMarks.get(item.id) === currentMark) {
+          // Hızlı integer tag kontrolü (Map veya Set allocation yok!)
+          if (item.queryTag === tag) {
             continue;
           }
-          this.entityQueryMarks.set(item.id, currentMark);
+          item.queryTag = tag;
 
           if (aabbIntersectsCircle(range, item)) {
-            found.push(item);
+            results.push(item);
           }
         }
       }
     }
 
-    return found;
+    return results;
   }
 }

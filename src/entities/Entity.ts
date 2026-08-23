@@ -18,6 +18,9 @@ export abstract class Entity {
   // Hasar alma görsel geri bildirimi (Flash efekti)
   public damageFlashTimer: number = 0;
 
+  // Spatial Grid sorgu etiketi (Tekrarlı eklemeleri sıfır GC ile önler)
+  public queryTag: number = 0;
+
   constructor(id: string, x: number, y: number, radius: number, type: EntityType) {
     this.id = id;
     this.x = x;

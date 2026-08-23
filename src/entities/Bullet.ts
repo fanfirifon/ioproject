@@ -68,12 +68,10 @@ export class Bullet extends Entity {
       return;
     }
 
-    // Ömür sonuna doğru hafif solma
     if (this.lifetime < 0.4) {
       this.alpha = this.lifetime / 0.4;
     }
 
-    // Harita sınırları dışına çıkarsa deaktive et
     if (
       this.x < 0 ||
       this.x > MAP.WIDTH ||
@@ -100,8 +98,7 @@ export class Bullet extends Entity {
     ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Dış kontur
-    ctx.strokeStyle = '#1e293b';
+    ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = Math.max(1.5, this.radius * 0.18);
     ctx.stroke();
 
@@ -110,7 +107,8 @@ export class Bullet extends Entity {
 }
 
 export class BulletPool {
-  private pool: Bullet[] = [];
+  public pool: Bullet[] = [];
+  private activeBulletsCache: Bullet[] = [];
 
   constructor(size: number = BULLET_CONFIG.POOL_SIZE) {
     for (let i = 0; i < size; i++) {
@@ -124,19 +122,26 @@ export class BulletPool {
         return this.pool[i]!;
       }
     }
-    // Gerekirse yeni oluştur
     const newBullet = new Bullet();
     this.pool.push(newBullet);
     return newBullet;
   }
 
+  // Sıfır tahsisli aktif mermi listesi
   public getActiveBullets(): Bullet[] {
-    return this.pool.filter(b => b.active);
+    this.activeBulletsCache.length = 0;
+    for (let i = 0; i < this.pool.length; i++) {
+      if (this.pool[i]!.active) {
+        this.activeBulletsCache.push(this.pool[i]!);
+      }
+    }
+    return this.activeBulletsCache;
   }
 
   public clear(): void {
     for (let i = 0; i < this.pool.length; i++) {
       this.pool[i]!.reset();
     }
+    this.activeBulletsCache.length = 0;
   }
 }
