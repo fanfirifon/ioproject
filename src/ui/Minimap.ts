@@ -14,6 +14,10 @@ export class Minimap {
     screenWidth: number,
     screenHeight: number
   ): void {
+    const isSmall = screenHeight < 520;
+    this.size = isSmall ? 95 : 135;
+    this.padding = isSmall ? 8 : 14;
+
     const mmX = screenWidth - this.size - this.padding;
     const mmY = screenHeight - this.size - this.padding;
     const scale = this.size / MAP.WIDTH;

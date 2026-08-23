@@ -68,15 +68,17 @@ export class HUD {
 
   // 1. LİDER TABLOSU (LEADERBOARD)
   private drawLeaderboard(ctx: CanvasRenderingContext2D, player: Player, otherPlayers: Player[], screenWidth: number): void {
+    const isSmall = window.innerHeight < 520;
     const list: Player[] = [player, ...otherPlayers].filter(e => e.active);
     list.sort((a, b) => (b.level * 100 + b.xp) - (a.level * 100 + a.xp));
 
-    const top8 = list.slice(0, 8);
-    const boxWidth = 195;
-    const itemHeight = 19;
-    const boxHeight = top8.length * itemHeight + 28;
-    const x = screenWidth - boxWidth - 14;
-    const y = 44; // Üst butonların altına hizala
+    const topCount = isSmall ? 5 : 8;
+    const topList = list.slice(0, topCount);
+    const boxWidth = isSmall ? 145 : 195;
+    const itemHeight = isSmall ? 15 : 19;
+    const boxHeight = topList.length * itemHeight + (isSmall ? 22 : 28);
+    const x = screenWidth - boxWidth - (isSmall ? 8 : 14);
+    const y = isSmall ? 36 : 44;
 
     ctx.save();
     ctx.translate(x, y);
@@ -86,43 +88,43 @@ export class HUD {
     ctx.strokeStyle = 'rgba(51, 65, 85, 0.7)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.roundRect(0, 0, boxWidth, boxHeight, 12);
+    ctx.roundRect(0, 0, boxWidth, boxHeight, 10);
     ctx.fill();
     ctx.stroke();
 
     // Başlık
-    ctx.font = '800 10.5px "Plus Jakarta Sans", sans-serif';
+    ctx.font = isSmall ? '800 9px "Plus Jakarta Sans", sans-serif' : '800 10.5px "Plus Jakarta Sans", sans-serif';
     ctx.fillStyle = '#94a3b8';
     ctx.textAlign = 'center';
-    ctx.fillText('LİDERLİK TABLOSU', boxWidth / 2, 17);
+    ctx.fillText('LİDERLİK TABLOSU', boxWidth / 2, isSmall ? 14 : 17);
 
     // Sıralama
-    top8.forEach((item, index) => {
-      const iy = 34 + index * itemHeight;
+    topList.forEach((item, index) => {
+      const iy = (isSmall ? 26 : 34) + index * itemHeight;
       const isSelf = item.id === player.id;
 
       if (isSelf) {
         ctx.fillStyle = 'rgba(56, 189, 248, 0.15)';
         ctx.beginPath();
-        ctx.roundRect(4, iy - 12, boxWidth - 8, itemHeight - 2, 6);
+        ctx.roundRect(3, iy - (isSmall ? 9 : 12), boxWidth - 6, itemHeight - 2, 4);
         ctx.fill();
       }
 
-      ctx.font = isSelf ? '800 11px "Plus Jakarta Sans", sans-serif' : '600 10.5px "Plus Jakarta Sans", sans-serif';
+      ctx.font = isSelf
+        ? (isSmall ? '800 9.5px "Plus Jakarta Sans", sans-serif' : '800 11px "Plus Jakarta Sans", sans-serif')
+        : (isSmall ? '600 9px "Plus Jakarta Sans", sans-serif' : '600 10.5px "Plus Jakarta Sans", sans-serif');
       ctx.textAlign = 'left';
       ctx.fillStyle = isSelf ? '#38bdf8' : (item.type === 'bot' ? '#e2e8f0' : '#34d399');
 
-      // Sıra numarası
-      ctx.fillText(`${index + 1}.`, 10, iy);
+      ctx.fillText(`${index + 1}.`, 6, iy);
 
-      // İsim
-      const name = item.name.length > 10 ? item.name.substring(0, 9) + '..' : item.name;
-      ctx.fillText(name, 28, iy);
+      const maxLen = isSmall ? 7 : 10;
+      const name = item.name.length > maxLen ? item.name.substring(0, maxLen - 1) + '..' : item.name;
+      ctx.fillText(name, isSmall ? 20 : 28, iy);
 
-      // Seviye
       ctx.textAlign = 'right';
       ctx.fillStyle = isSelf ? '#38bdf8' : '#64748b';
-      ctx.fillText(`Lv ${item.level}`, boxWidth - 10, iy);
+      ctx.fillText(`Lv ${item.level}`, boxWidth - 6, iy);
     });
 
     ctx.restore();
@@ -130,10 +132,11 @@ export class HUD {
 
   // 2. ÇEVRİMİÇİ VE BOT DURUM ROZETİ (SOL ÜST)
   private drawServerStatusBadge(ctx: CanvasRenderingContext2D, onlineCount: number, botCount: number): void {
-    const x = 14;
-    const y = 14;
-    const width = 175;
-    const height = 24;
+    const isSmall = window.innerHeight < 520;
+    const x = isSmall ? 8 : 14;
+    const y = isSmall ? 8 : 14;
+    const width = isSmall ? 140 : 175;
+    const height = isSmall ? 20 : 24;
 
     ctx.save();
     ctx.translate(x, y);
@@ -142,30 +145,31 @@ export class HUD {
     ctx.strokeStyle = 'rgba(51, 65, 85, 0.7)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.roundRect(0, 0, width, height, 8);
+    ctx.roundRect(0, 0, width, height, 6);
     ctx.fill();
     ctx.stroke();
 
-    ctx.font = '700 10px "Plus Jakarta Sans", sans-serif';
+    ctx.font = isSmall ? '700 8.5px "Plus Jakarta Sans", sans-serif' : '700 10px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'left';
     ctx.fillStyle = '#34d399';
-    ctx.fillText(`🟢 Canlı: ${onlineCount}`, 10, 16);
+    ctx.fillText(`🟢 Canlı: ${onlineCount}`, 6, isSmall ? 13 : 16);
 
     ctx.fillStyle = '#94a3b8';
-    ctx.fillText('|', 82, 16);
+    ctx.fillText('|', isSmall ? 66 : 82, isSmall ? 13 : 16);
 
     ctx.fillStyle = '#f87171';
-    ctx.fillText(`🤖 Bot: ${botCount}`, 94, 16);
+    ctx.fillText(`🤖 Bot: ${botCount}`, isSmall ? 75 : 94, isSmall ? 13 : 16);
 
     ctx.restore();
   }
 
   // 3. XP VE SEVİYE ÇUBUĞU
   private drawXPBar(ctx: CanvasRenderingContext2D, player: Player, screenWidth: number, screenHeight: number): void {
-    const barWidth = Math.min(460, screenWidth - 280);
-    const barHeight = 22;
+    const isSmall = screenHeight < 520;
+    const barWidth = Math.min(isSmall ? 320 : 460, screenWidth - (isSmall ? 160 : 280));
+    const barHeight = isSmall ? 17 : 22;
     const x = (screenWidth - barWidth) / 2;
-    const y = screenHeight - barHeight - 16;
+    const y = screenHeight - barHeight - (isSmall ? 8 : 16);
 
     const currentXp = player.xp;
     const maxXp = player.xpToNextLevel;
@@ -178,7 +182,7 @@ export class HUD {
     ctx.strokeStyle = 'rgba(51, 65, 85, 0.8)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.roundRect(x, y, barWidth, barHeight, 11);
+    ctx.roundRect(x, y, barWidth, barHeight, isSmall ? 8 : 11);
     ctx.fill();
     ctx.stroke();
 
@@ -190,17 +194,17 @@ export class HUD {
 
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.roundRect(x + 2, y + 2, (barWidth - 4) * progress, barHeight - 4, 9);
+      ctx.roundRect(x + 2, y + 2, (barWidth - 4) * progress, barHeight - 4, isSmall ? 6 : 9);
       ctx.fill();
     }
 
     // Seviye ve XP Metni
-    ctx.font = '800 11px "Plus Jakarta Sans", sans-serif';
+    ctx.font = isSmall ? '800 9.5px "Plus Jakarta Sans", sans-serif' : '800 11px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#ffffff';
     ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.5;
 
     const xpLabel = maxXp === Infinity
       ? `SEVİYE ${player.level} — MAKSİMUM`
@@ -212,24 +216,25 @@ export class HUD {
     // Kalan Puan Rozeti
     if (player.availablePoints > 0) {
       const badgeText = `+${player.availablePoints} GELİŞTİRME PUANI`;
-      ctx.font = '900 12px "Plus Jakarta Sans", sans-serif';
+      ctx.font = isSmall ? '900 10px "Plus Jakarta Sans", sans-serif' : '900 12px "Plus Jakarta Sans", sans-serif';
       ctx.fillStyle = '#facc15';
       ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 3;
-      ctx.strokeText(badgeText, x + barWidth / 2, y - 14);
-      ctx.fillText(badgeText, x + barWidth / 2, y - 14);
+      ctx.lineWidth = 2.5;
+      ctx.strokeText(badgeText, x + barWidth / 2, y - (isSmall ? 10 : 14));
+      ctx.fillText(badgeText, x + barWidth / 2, y - (isSmall ? 10 : 14));
     }
 
     ctx.restore();
   }
 
-  // 4. STAT GELİŞTİRME PANELİ (SOL ALT)
+  // 4. STAT GELİŞTİRME PANELİ (SOL ALT - Mobilde Kompakt)
   private drawStatPanel(ctx: CanvasRenderingContext2D, player: Player, screenHeight: number): void {
-    const rowHeight = 18;
-    const panelWidth = 230;
-    const panelHeight = STATS.length * rowHeight + 10;
-    const x = 14;
-    const y = screenHeight - panelHeight - 16;
+    const isSmall = screenHeight < 520;
+    const rowHeight = isSmall ? 13 : 18;
+    const panelWidth = isSmall ? 185 : 230;
+    const panelHeight = STATS.length * rowHeight + (isSmall ? 6 : 10);
+    const x = isSmall ? 8 : 14;
+    const y = screenHeight - panelHeight - (isSmall ? 8 : 16);
 
     this.statButtonHitboxes = [];
 
@@ -241,57 +246,58 @@ export class HUD {
     ctx.strokeStyle = 'rgba(51, 65, 85, 0.7)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.roundRect(0, 0, panelWidth, panelHeight, 12);
+    ctx.roundRect(0, 0, panelWidth, panelHeight, 10);
     ctx.fill();
     ctx.stroke();
 
     const hasPoints = player.availablePoints > 0;
 
     STATS.forEach((stat, idx) => {
-      const ry = 6 + idx * rowHeight;
+      const ry = (isSmall ? 3 : 6) + idx * rowHeight;
       const points = player.stats[stat.id] || 0;
 
       // 1. Kısayol Tuşu & İsim
-      ctx.font = '700 9px "Plus Jakarta Sans", sans-serif';
+      ctx.font = isSmall ? '700 7.5px "Plus Jakarta Sans", sans-serif' : '700 9px "Plus Jakarta Sans", sans-serif';
       ctx.textAlign = 'left';
       ctx.fillStyle = stat.color;
-      ctx.fillText(`[${stat.key}] ${stat.name}`, 8, ry + 12);
+      ctx.fillText(`[${stat.key}] ${stat.name}`, 6, ry + (isSmall ? 9 : 12));
 
       // 2. 10 Basamaklı Stat Barı
-      const barStartX = 118;
-      const segWidth = 7;
-      const segSpacing = 2;
+      const barStartX = isSmall ? 95 : 118;
+      const segWidth = isSmall ? 5.5 : 7;
+      const segSpacing = isSmall ? 1.5 : 2;
+      const segHeight = isSmall ? 8 : 11;
 
       for (let s = 0; s < 10; s++) {
         const sx = barStartX + s * (segWidth + segSpacing);
         const isFilled = s < points;
 
         ctx.fillStyle = isFilled ? stat.color : 'rgba(51, 65, 85, 0.5)';
-        ctx.fillRect(sx, ry + 3, segWidth, 11);
+        ctx.fillRect(sx, ry + (isSmall ? 2 : 3), segWidth, segHeight);
       }
 
       // 3. [+] Yükseltme Butonu
-      const btnX = barStartX + 10 * (segWidth + segSpacing) + 4;
-      const btnY = ry + 2;
-      const btnSize = 13;
+      const btnX = barStartX + 10 * (segWidth + segSpacing) + 3;
+      const btnY = ry + 1;
+      const btnSize = isSmall ? 10 : 13;
 
       if (points < 10 && hasPoints) {
         ctx.fillStyle = '#facc15';
         ctx.beginPath();
-        ctx.roundRect(btnX, btnY, btnSize, btnSize, 3);
+        ctx.roundRect(btnX, btnY, btnSize, btnSize, 2);
         ctx.fill();
 
-        ctx.font = '900 11px "Plus Jakarta Sans", sans-serif';
+        ctx.font = isSmall ? '900 9px "Plus Jakarta Sans", sans-serif' : '900 11px "Plus Jakarta Sans", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#0f172a';
-        ctx.fillText('+', btnX + btnSize / 2, btnY + 10.5);
+        ctx.fillText('+', btnX + btnSize / 2, btnY + (isSmall ? 8 : 10.5));
 
         this.statButtonHitboxes.push({
           statId: stat.id,
           statIndex: idx,
-          x: x + btnX - 4,
+          x: x + btnX - 3,
           y: y + btnY - 2,
-          width: btnSize + 8,
+          width: btnSize + 6,
           height: btnSize + 4,
         });
       }

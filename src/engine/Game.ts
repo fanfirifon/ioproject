@@ -73,9 +73,17 @@ export class Game {
   }
 
   private setupEvents(): void {
-    window.addEventListener('resize', () => {
+    const handleResize = () => {
       this.resizeCanvas();
-    });
+      setTimeout(() => this.resizeCanvas(), 100);
+      setTimeout(() => this.resizeCanvas(), 300);
+    };
+
+    window.addEventListener('resize', handleResize);
+    window.addEventListener('orientationchange', handleResize);
+    if (screen.orientation) {
+      screen.orientation.addEventListener('change', handleResize);
+    }
     this.resizeCanvas();
 
     // 1-8 Sayı Tuşları ile Stat Geliştirme

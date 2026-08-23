@@ -15,10 +15,15 @@
     margin: 0;
     padding: 0;
     width: 100vw;
+    width: 100dvw;
     height: 100vh;
+    height: 100dvh;
+    position: fixed;
+    inset: 0;
     overflow: hidden;
-    background-color: #0b0f19;
+    background-color: #090d16;
     touch-action: none;
+    overscroll-behavior: none;
   }
 }
 
@@ -47,28 +52,15 @@
   animation: rotatePhone 2s ease-in-out infinite alternate;
 }
 
-/* Custom scrollbars & glows */
-.glow-cyan {
-  box-shadow: 0 0 15px rgba(6, 182, 212, 0.5);
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
 }
-
-.glow-yellow {
-  box-shadow: 0 0 15px rgba(234, 179, 8, 0.6);
+::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.6);
 }
-
-.glow-red {
-  box-shadow: 0 0 15px rgba(239, 68, 68, 0.6);
-}
-
-/* Evolution card hover effect */
-.evolution-card {
-  transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.evolution-card:hover {
-  transform: translateY(-2px) scale(1.03);
-  border-color: #38bdf8;
-  box-shadow: 0 0 15px rgba(56, 189, 248, 0.4);
-}
-.evolution-card:active {
-  transform: scale(0.97);
+::-webkit-scrollbar-thumb {
+  background: rgba(56, 189, 248, 0.4);
+  border-radius: 4px;
 }
