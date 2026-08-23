@@ -23,6 +23,27 @@
     <!-- ANA OYUN CANVAS -->
     <canvas id="gameCanvas" class="block w-full h-full touch-none cursor-crosshair"></canvas>
 
+    <!-- SAĞ ÜST KONTROL ROZETLERİ (TAM EKRAN + SES - HER ZAMAN ERİŞİLEBİLİR) -->
+    <div id="topControlBar" class="hidden fixed top-3 right-3 z-30 flex items-center gap-2">
+      <button
+        id="btnFullscreenToggle"
+        type="button"
+        class="bg-slate-900/90 border border-slate-700 hover:border-sky-400 text-slate-200 active:scale-95 rounded-xl px-2.5 py-1.5 text-xs font-bold shadow-lg backdrop-blur flex items-center gap-1.5 transition-all cursor-pointer select-none"
+        title="Tam Ekran Modu"
+      >
+        <span>⛶</span>
+        <span class="hidden sm:inline">Tam Ekran</span>
+      </button>
+      <button
+        id="btnMuteToggle"
+        type="button"
+        class="bg-slate-900/90 border border-slate-700 hover:border-sky-400 text-slate-200 active:scale-95 rounded-xl px-2.5 py-1.5 text-xs font-bold shadow-lg backdrop-blur flex items-center gap-1 transition-all cursor-pointer select-none"
+        title="Sesi Aç/Kapat"
+      >
+        <span id="muteIcon">🔊</span>
+      </button>
+    </div>
+
     <!-- PORTRAIT ORIENTATION ENFORCEMENT OVERLAY -->
     <div
       id="portraitOverlay"
@@ -179,19 +200,10 @@
       <!-- Sağ Üst: Mobil Auto-Fire Toggle Butonu -->
       <button
         id="btnMobileAutoFire"
-        class="pointer-events-auto absolute top-4 right-4 bg-slate-900/90 border border-slate-700 text-sky-300 active:bg-sky-500 active:text-black rounded-xl px-3 py-2 text-xs font-bold shadow-lg backdrop-blur flex items-center gap-1.5 transition-all select-none"
+        class="pointer-events-auto absolute top-14 right-3 bg-slate-900/90 border border-slate-700 text-sky-300 active:bg-sky-500 active:text-black rounded-xl px-3 py-2 text-xs font-bold shadow-lg backdrop-blur flex items-center gap-1.5 transition-all select-none"
       >
         <span>🔥</span>
         <span id="mobileAutoFireText">Oto-Ateş: KAPALI</span>
-      </button>
-
-      <!-- Tam Ekran Butonu -->
-      <button
-        id="btnMobileFullscreen"
-        class="pointer-events-auto absolute top-4 right-36 bg-slate-900/90 border border-slate-700 text-slate-300 active:bg-slate-700 rounded-xl p-2 text-xs shadow-lg backdrop-blur select-none"
-        title="Tam Ekran"
-      >
-        ⛶
       </button>
     </div>
 

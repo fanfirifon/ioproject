@@ -42,9 +42,11 @@ export class Game {
     this.spawner = new EntitySpawner();
     this.bulletPool = new BulletPool(300);
 
-    // Oyuncuyu haritanın güvenli bir çiftlik bölgesinde başlat
-    const startPos = this.spawner.getRandomMapPosition(800);
+    // Oyuncuyu haritanın güvenli bir dış bölgesinde başlat (Merkezden uzakta)
+    const startPos = this.spawner.getRandomMapPosition(1000);
     this.player = new Player('player_main', startPos.x, startPos.y, playerName, playerColor);
+    this.camera.x = startPos.x;
+    this.camera.y = startPos.y;
 
     this.input = new InputManager(canvas, this.camera);
     this.hud = new HUD();
@@ -89,10 +91,48 @@ export class Game {
       }
     });
 
+    // Üst Kontrol Barı: Tam Ekran ve Ses Butonları
+    const btnFullscreen = document.getElementById('btnFullscreenToggle');
+    if (btnFullscreen) {
+      btnFullscreen.addEventListener('click', () => {
+        this.toggleFullscreen();
+      });
+    }
+
+    const btnMute = document.getElementById('btnMuteToggle');
+    const muteIcon = document.getElementById('muteIcon');
+    if (btnMute) {
+      btnMute.addEventListener('click', () => {
+        const isMuted = this.audio.toggleMute();
+        if (muteIcon) {
+          muteIcon.textContent = isMuted ? '🔇' : '🔊';
+        }
+      });
+    }
+
+    // F tuşu ile Tam Ekran aç/kapat
+    window.addEventListener('keydown', (e: KeyboardEvent) => {
+      if (e.code === 'KeyF' && (e.target as HTMLElement).tagName !== 'INPUT') {
+        this.toggleFullscreen();
+      }
+    });
+
     // Yeniden Doğma
     this.gameOverModal.onRespawn(() => {
       this.respawnPlayer();
     });
+  }
+
+  public toggleFullscreen(): void {
+    try {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    } catch {
+      // Ignore
+    }
   }
 
   private setupMobileControls(): void {
@@ -110,19 +150,8 @@ export class Game {
           this.input.autoFire = this.player.autoFire;
           textAutoFire.textContent = this.player.autoFire ? 'Oto-Ateş: AÇIK' : 'Oto-Ateş: KAPALI';
           btnAutoFire.className = this.player.autoFire
-            ? 'pointer-events-auto absolute top-4 right-4 bg-red-600 border border-red-400 text-white rounded-xl px-3 py-2 text-xs font-bold shadow-lg backdrop-blur flex items-center gap-1.5 transition-all select-none'
-            : 'pointer-events-auto absolute top-4 right-4 bg-slate-900/90 border border-cyan-500/50 text-cyan-300 rounded-xl px-3 py-2 text-xs font-bold shadow-lg backdrop-blur flex items-center gap-1.5 transition-all select-none';
-        });
-      }
-
-      const btnFullscreen = document.getElementById('btnMobileFullscreen');
-      if (btnFullscreen) {
-        btnFullscreen.addEventListener('click', () => {
-          if (!document.fullscreenElement) {
-            document.documentElement.requestFullscreen().catch(() => {});
-          } else {
-            document.exitFullscreen().catch(() => {});
-          }
+            ? 'pointer-events-auto absolute top-14 right-3 bg-red-600 border border-red-400 text-white rounded-xl px-3 py-2 text-xs font-bold shadow-lg backdrop-blur flex items-center gap-1.5 transition-all select-none'
+            : 'pointer-events-auto absolute top-14 right-3 bg-slate-900/90 border border-slate-700 text-sky-300 rounded-xl px-3 py-2 text-xs font-bold shadow-lg backdrop-blur flex items-center gap-1.5 transition-all select-none';
         });
       }
     }
@@ -146,11 +175,18 @@ export class Game {
   public start(): void {
     this.isRunning = true;
     this.lastTime = performance.now();
+
+    // Üst kontrol barını göster
+    const topBar = document.getElementById('topControlBar');
+    if (topBar) {
+      topBar.classList.remove('hidden');
+    }
+
     requestAnimationFrame(this.gameLoop.bind(this));
   }
 
   private respawnPlayer(): void {
-    const pos = this.spawner.getRandomMapPosition(800);
+    const pos = this.spawner.getRandomMapPosition(1000);
     this.player.x = pos.x;
     this.player.y = pos.y;
     this.player.vx = 0;
@@ -160,6 +196,7 @@ export class Game {
     this.player.availablePoints = 0;
     this.player.totalKills = 0;
     this.player.survivalTime = 0;
+    this.player.invulnerableTimer = 3.5; // Doğuş kalkanı
     this.player.evolve('basic');
     Object.keys(this.player.stats).forEach(k => {
       this.player.stats[k] = 0;
@@ -187,7 +224,7 @@ export class Game {
   private gameLoop(timestamp: number): void {
     if (!this.isRunning) return;
 
-    const dt = Math.min((timestamp - this.lastTime) / 1000, 0.05); // Max 50ms delta clamp
+    const dt = Math.max(0.001, Math.min((timestamp - this.lastTime) / 1000, 0.05));
     this.lastTime = timestamp;
 
     this.update(dt);
@@ -258,13 +295,13 @@ export class Game {
       const bot = this.spawner.bots[i]!;
       if (bot.active) {
         const nearby = this.quadTree.query(
-          { x: bot.x, y: bot.y, halfWidth: 500, halfHeight: 500 },
+          { x: bot.x, y: bot.y, halfWidth: 450, halfHeight: 450 },
           []
         ) as any[];
 
         bot.updateAI(dt, nearby, this.player, this.bulletPool, (pitchMod, isHeavy) => {
           const distToPlayer = Math.hypot(bot.x - this.player.x, bot.y - this.player.y);
-          if (distToPlayer < 800) {
+          if (distToPlayer < 700) {
             this.audio.playShoot(pitchMod, isHeavy);
           }
         });

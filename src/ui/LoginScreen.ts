@@ -60,12 +60,22 @@ export class LoginScreen {
   }
 
   public onStart(callback: (name: string, color: string) => void): void {
+    let started = false;
+
     const handleStart = () => {
+      if (started) return;
+      started = true;
+
       let name = this.usernameInput.value.trim();
       if (!name) name = 'Survivor';
       if (name.length > 15) name = name.substring(0, 15);
 
-      this.requestFullscreenAndLock();
+      // Sadece mobilde otomatik fullscreen ve landscape dene
+      const isMobile = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+      if (isMobile) {
+        this.requestMobileFullscreen();
+      }
+
       callback(name, this.selectedColor);
     };
 
@@ -78,7 +88,7 @@ export class LoginScreen {
     });
   }
 
-  private requestFullscreenAndLock(): void {
+  private requestMobileFullscreen(): void {
     try {
       const elem = document.documentElement;
       if (elem.requestFullscreen) {

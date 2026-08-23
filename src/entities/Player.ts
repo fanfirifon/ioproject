@@ -54,6 +54,9 @@ export class Player extends Entity {
   public recoilVx: number = 0;
   public recoilVy: number = 0;
 
+  // Doğuş Koruma Kalkanı (Spawn Shield - 3.5 sn hasar almaz)
+  public invulnerableTimer: number = 3.5;
+
   constructor(id: string, x: number, y: number, name: string = 'Survivor', color: string = '#3b82f6') {
     super(id, x, y, PLAYER_CONFIG.RADIUS, 'player');
     this.name = name;
@@ -176,6 +179,7 @@ export class Player extends Entity {
   }
 
   public override takeDamage(amount: number, source?: Entity): boolean {
+    if (this.invulnerableTimer > 0) return false;
     this.lastDamageTime = performance.now();
     return super.takeDamage(amount, source);
   }
@@ -268,6 +272,11 @@ export class Player extends Entity {
 
     this.survivalTime += dt;
 
+    // Doğuş kalkan süresi
+    if (this.invulnerableTimer > 0) {
+      this.invulnerableTimer -= dt;
+    }
+
     // Hasar flaşı süresi
     if (this.damageFlashTimer > 0) {
       this.damageFlashTimer -= dt;
@@ -325,7 +334,7 @@ export class Player extends Entity {
       const recoilOffset = -Math.sin(recoilProgress * Math.PI) * 6;
 
       ctx.fillStyle = '#4b5563';
-      ctx.strokeStyle = '#1e293b';
+      ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 3.5;
       ctx.lineJoin = 'miter';
 
@@ -351,21 +360,31 @@ export class Player extends Entity {
     }
     ctx.fill();
 
-    ctx.strokeStyle = '#1e293b';
+    ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 4;
     ctx.stroke();
 
+    // 3. DOĞUŞ KALKANI ÇİZİMİ (Pulsing Shield Bubble)
+    if (this.invulnerableTimer > 0) {
+      const shieldAlpha = 0.4 + Math.sin(performance.now() * 0.01) * 0.25;
+      ctx.strokeStyle = `rgba(56, 189, 248, ${shieldAlpha})`;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, this.radius + 6, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     ctx.restore();
 
-    // 3. SAĞLIK ÇUBUĞU VE İSİM ETİKETİ
+    // 4. SAĞLIK ÇUBUĞU VE İSİM ETİKETİ
     this.drawHealthBar(ctx, -14);
 
     // İsim ve Seviye Metni
     ctx.save();
-    ctx.font = 'bold 13px "Rubik", sans-serif';
+    ctx.font = 'bold 12px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = '#000000';
+    ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 3;
     const label = `${this.name} [Lv ${this.level}]`;
     ctx.strokeText(label, this.x, this.y - this.radius - 22);
