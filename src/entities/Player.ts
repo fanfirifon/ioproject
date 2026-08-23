@@ -231,6 +231,12 @@ export class Player extends Entity {
       let spd = baseSpeed * (barrel.bullet_speed_bonus || 1.0);
       const size = barrel.bullet_size || (this.radius * 0.42);
 
+      // Botlar için adil dengeleme: Bot mermi hasarı %45 daha az, mermileri biraz daha yavaş
+      if (this.type === 'bot') {
+        dmg *= 0.55;
+        spd *= 0.82;
+      }
+
       // Geri tepme (Recoil)
       const recoilFactor = barrel.recoil || 1.0;
       const recoilForce = (barrel.is_propulsion ? 380 : 180) * recoilFactor;

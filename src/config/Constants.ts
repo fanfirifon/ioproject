@@ -8,12 +8,12 @@ export interface StatAttribute {
   color: string;
 }
 
-// EKSTRA BÜYÜK ARENA (8000 x 8000 - 4 kat daha geniş alan)
+// GENİŞ VE RAHAT ARENA (6000 x 6000 - 144 FPS Süper Akıcı & Bol Farm Alanı)
 export const MAP = {
-  WIDTH: 8000,
-  HEIGHT: 8000,
-  GRID_SIZE: 80,
-  CENTER_ZONE_RADIUS: 900,
+  WIDTH: 6000,
+  HEIGHT: 6000,
+  GRID_SIZE: 100,
+  CENTER_ZONE_RADIUS: 750,
   BORDER_PUSH_FORCE: 4.0,
 };
 
@@ -23,7 +23,7 @@ export const PLAYER_CONFIG = {
   XP_FORMULA_MULTIPLIER: 15,
   XP_FORMULA_EXPONENT: 1.65,
   KILL_XP_REWARD_PERCENT: 0.5,
-  REGEN_DELAY_MS: 3000,
+  REGEN_DELAY_MS: 2800,
   BARREL_COLOR: '#334155',
   BARREL_STROKE: '#0f172a',
   DEFAULT_NAME: 'Survivor',
@@ -34,8 +34,8 @@ export const STATS: StatAttribute[] = [
     id: 'movement_speed',
     name: 'Hareket Hızı',
     key: '1',
-    base: 4.2,
-    per_point: 0.35,
+    base: 4.5,
+    per_point: 0.38,
     description: 'Karakterin haritada hareket etme hızı',
     color: '#06b6d4', // cyan
   },
@@ -43,8 +43,8 @@ export const STATS: StatAttribute[] = [
     id: 'bullet_speed',
     name: 'Mermi Hızı',
     key: '2',
-    base: 7.0,
-    per_point: 0.75,
+    base: 7.2,
+    per_point: 0.8,
     description: 'Silahtan çıkan merminin kat ettiği hız',
     color: '#3b82f6', // blue
   },
@@ -52,27 +52,27 @@ export const STATS: StatAttribute[] = [
     id: 'bullet_damage',
     name: 'Mermi Hasarı',
     key: '3',
-    base: 14,
-    per_point: 5.0,
+    base: 15,
+    per_point: 5.5,
     description: 'Merminin temas ettiği nesneye verdiği zarar',
     color: '#ef4444', // red
   },
   {
     id: 'bullet_penetration',
-    name: 'Mermi Dayanıklılığı',
+    name: 'Mermi Deliciliği',
     key: '4',
     base: 12,
-    per_point: 6.5,
-    description: 'Merminin delip geçme ve çarpışma canı',
+    per_point: 4.5,
+    description: 'Merminin birden fazla hedefe çarpabilme dayanıklılığı',
     color: '#f97316', // orange
   },
   {
     id: 'fire_rate',
-    name: 'Ateş Hızı (Reload)',
+    name: 'Atış Sıklığı',
     key: '5',
-    base: 480,
-    per_point: -32,
-    description: 'Mermiler arası bekleme süresi (ms azalır)',
+    base: 360,
+    per_point: -22,
+    description: 'İki atış arasındaki bekleme süresini azaltır',
     color: '#eab308', // yellow
   },
   {
@@ -80,7 +80,7 @@ export const STATS: StatAttribute[] = [
     name: 'Maksimum Can',
     key: '6',
     base: 100,
-    per_point: 28,
+    per_point: 30,
     description: 'Karakterin toplam can kapasitesi',
     color: '#10b981', // emerald
   },
@@ -88,17 +88,17 @@ export const STATS: StatAttribute[] = [
     id: 'health_regen',
     name: 'Can Yenilemesi',
     key: '7',
-    base: 0.6,
-    per_point: 0.9,
-    description: 'Saniyede yenilenen can (3 sn hasarsızlık sonrası)',
+    base: 0.8,
+    per_point: 1.0,
+    description: 'Saniyede yenilenen can (hasarsızlık sonrası)',
     color: '#84cc16', // lime
   },
   {
     id: 'body_damage',
     name: 'Gövde Hasarı',
     key: '8',
-    base: 18,
-    per_point: 6.5,
+    base: 20,
+    per_point: 7.0,
     description: 'Düşmanlara çarptığında verilen gövde hasarı',
     color: '#a855f7', // purple
   },
@@ -116,40 +116,34 @@ export const COLOR_PALETTE = [
 ];
 
 export const BOT_CONFIG = {
-  COUNT: 18,
-  VISION_RANGE: 480, // Oyuncuları sürekli rahatsız etmemesi için dengelendi
-  FARM_RANGE: 500,
-  FLEE_HP_RATIO: 0.25,
-  RESPAWN_DELAY_MIN_MS: 4000,
-  RESPAWN_DELAY_MAX_MS: 9000,
+  COUNT: 10,
+  VISION_RANGE: 340, // Oyuncuyu uzaktan rahatsız etmez
+  FARM_RANGE: 360,
+  FLEE_HP_RATIO: 0.45, // Canı azalınca hemen kaçar
+  RESPAWN_DELAY_MIN_MS: 5000,
+  RESPAWN_DELAY_MAX_MS: 10000,
   BOT_NAMES: [
     'Savaşçı', 'Avcı', 'Gölge', 'Fırtına', 'Yıldırım',
     'Kurtadam', 'Kartal', 'Ejder', 'Viking', 'Samuray',
-    'Ninja', 'Titan', 'Şimşek', 'Canavar', 'Yıkıcı',
-    'Barbar', 'Gladyatör', 'Korsan', 'Kahraman', 'Patron'
+    'Ninja', 'Titan', 'Şimşek', 'Canavar', 'Yıkıcı'
   ],
 };
 
 export const SHAPE_CONFIG = {
-  MAX_ENTITIES: 450, // 8000x8000 harita için en akıcı 60 FPS performans dengesi
-  RESPAWN_BATCH: 12,
-  RESPAWN_INTERVAL_MS: 350,
+  MAX_ENTITIES: 220, // İdeal farm yoğunluğu & sıfır gecikme
+  RESPAWN_BATCH: 8,
+  RESPAWN_INTERVAL_MS: 400,
 };
 
 export const BULLET_CONFIG = {
-  DEFAULT_LIFETIME_SEC: 3.2,
+  DEFAULT_LIFETIME_SEC: 3.0,
   DEFAULT_SIZE: 8,
-  POOL_SIZE: 300,
-};
-
-export const PARTICLE_CONFIG = {
-  POOL_SIZE: 600,
+  POOL_SIZE: 250,
 };
 
 export const CAMERA_CONFIG = {
+  LERP_FACTOR: 0.12,
+  ZOOM_LERP_FACTOR: 0.08,
   VIRTUAL_WIDTH: 1920,
   VIRTUAL_HEIGHT: 1080,
-  LERP_FACTOR: 0.09,
-  ZOOM_LERP_FACTOR: 0.06,
-  BASE_ZOOM: 1.0,
 };

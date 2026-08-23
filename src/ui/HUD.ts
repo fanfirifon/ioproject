@@ -267,9 +267,7 @@ export class HUD {
         const isFilled = s < points;
 
         ctx.fillStyle = isFilled ? stat.color : 'rgba(51, 65, 85, 0.5)';
-        ctx.beginPath();
-        ctx.roundRect(sx, ry + 3, segWidth, 11, 2);
-        ctx.fill();
+        ctx.fillRect(sx, ry + 3, segWidth, 11);
       }
 
       // 3. [+] Yükseltme Butonu

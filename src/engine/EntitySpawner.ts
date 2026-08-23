@@ -35,10 +35,6 @@ export class EntitySpawner {
     const pos = this.getRandomMapPosition(600);
 
     const bot = new Bot(`bot_${index}_${Math.floor(Math.random() * 1000)}`, pos.x, pos.y, name, color);
-    const startLvl = 1 + Math.floor(Math.random() * 3);
-    for (let l = 1; l < startLvl; l++) {
-      bot.addXP(bot.xpToNextLevel);
-    }
     this.bots.push(bot);
     return bot;
   }

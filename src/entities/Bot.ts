@@ -180,13 +180,9 @@ export class Bot extends Player {
       return;
     }
 
-    // Lead Prediction
-    const bulletSpeed = this.getEffectiveBulletSpeed() * 60;
-    const timeToHit = dist / Math.max(1, bulletSpeed);
-    const predictedX = this.targetEntity.x + this.targetEntity.vx * timeToHit * 0.7;
-    const predictedY = this.targetEntity.y + this.targetEntity.vy * timeToHit * 0.7;
-
-    this.targetAimAngle = Math.atan2(predictedY - this.y, predictedX - this.x);
+    // İnsansı nişan sapması (Botların lazer gibi vurmasını engeller, oyuncuya kaçış şansı verir)
+    const aimInaccuracy = (Math.random() - 0.5) * 0.35;
+    this.targetAimAngle = Math.atan2(dy, dx) + aimInaccuracy;
 
     const speed = this.getEffectiveMovementSpeed() * 45;
     if (dist > 360) {
