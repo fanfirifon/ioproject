@@ -4,6 +4,7 @@ import { MAP, SHAPE_CONFIG, BOT_CONFIG, COLOR_PALETTE } from '../config/Constant
 import { getRandomShapeType } from '../config/ShapeData';
 
 interface PendingBotRespawn {
+  botId: string;
   bot: Bot;
   respawnTime: number;
 }
@@ -20,17 +21,16 @@ export class EntitySpawner {
     this.initShapes();
   }
 
-  // 1. Oyun Başında 15 Bot Oluştur
+  // 1. Oyun Başında Botları Oluştur
   private initBots(): void {
     this.bots = [];
     for (let i = 0; i < BOT_CONFIG.COUNT; i++) {
       const name = BOT_CONFIG.BOT_NAMES[i % BOT_CONFIG.BOT_NAMES.length]!;
       const color = COLOR_PALETTE[(i + 1) % COLOR_PALETTE.length]!;
-      const pos = this.getRandomMapPosition(300);
+      const pos = this.getRandomMapPosition(500);
 
       const bot = new Bot(`bot_${i}`, pos.x, pos.y, name, color);
-      // Rastgele başlangıç seviyesi (1-5 arası çeşitlilik)
-      const startLvl = 1 + Math.floor(Math.random() * 3);
+      const startLvl = 1 + Math.floor(Math.random() * 2);
       for (let l = 1; l < startLvl; l++) {
         bot.addXP(bot.xpToNextLevel);
       }
@@ -38,7 +38,7 @@ export class EntitySpawner {
     }
   }
 
-  // 2. Oyun Başında 350 Şekil Dağıt
+  // 2. Oyun Başında Şekilleri Dağıt
   private initShapes(): void {
     this.shapes = [];
     for (let i = 0; i < SHAPE_CONFIG.MAX_ENTITIES; i++) {
@@ -47,8 +47,7 @@ export class EntitySpawner {
   }
 
   private spawnSingleShape(): void {
-    // %10 ihtimalle harita merkez bölgesine spawn
-    const isCenter = Math.random() < 0.12;
+    const isCenter = Math.random() < 0.1;
     let pos: { x: number; y: number };
 
     if (isCenter) {
@@ -59,7 +58,7 @@ export class EntitySpawner {
         y: MAP.HEIGHT / 2 + Math.sin(angle) * radius,
       };
     } else {
-      pos = this.getRandomMapPosition(100);
+      pos = this.getRandomMapPosition(200);
     }
 
     const config = getRandomShapeType(isCenter);
@@ -67,7 +66,7 @@ export class EntitySpawner {
     this.shapes.push(shape);
   }
 
-  public getRandomMapPosition(margin: number = 100): { x: number; y: number } {
+  public getRandomMapPosition(margin: number = 200): { x: number; y: number } {
     return {
       x: margin + Math.random() * (MAP.WIDTH - margin * 2),
       y: margin + Math.random() * (MAP.HEIGHT - margin * 2),
@@ -91,33 +90,41 @@ export class EntitySpawner {
       }
     }
 
-    // 2. Ölü Botları Takip Et ve Yeniden Doğur (Respawn)
+    // 2. Ölü Botları Takip Et (Tekil kayıt kontrolü!)
     for (let i = 0; i < this.bots.length; i++) {
       const bot = this.bots[i]!;
       if (!bot.active) {
-        // Yeniden doğma listesine ekle
-        const delay = BOT_CONFIG.RESPAWN_DELAY_MIN_MS + Math.random() * (BOT_CONFIG.RESPAWN_DELAY_MAX_MS - BOT_CONFIG.RESPAWN_DELAY_MIN_MS);
-        this.pendingBotRespawns.push({
-          bot,
-          respawnTime: now + delay,
-        });
+        // Zaten kuyrukta mı kontrol et (Döngü donmasını engelleyen kritik kontrol)
+        const exists = this.pendingBotRespawns.some(p => p.botId === bot.id);
+        if (!exists) {
+          const delay =
+            BOT_CONFIG.RESPAWN_DELAY_MIN_MS +
+            Math.random() * (BOT_CONFIG.RESPAWN_DELAY_MAX_MS - BOT_CONFIG.RESPAWN_DELAY_MIN_MS);
+          this.pendingBotRespawns.push({
+            botId: bot.id,
+            bot,
+            respawnTime: now + delay,
+          });
+        }
       }
     }
 
-    // Yeniden doğacak botları işle
-    this.pendingBotRespawns = this.pendingBotRespawns.filter(item => {
-      if (now >= item.respawnTime) {
-        const pos = this.getRandomMapPosition(400);
-        item.bot.x = pos.x;
-        item.bot.y = pos.y;
-        item.bot.health = item.bot.maxHealth;
-        item.bot.active = true;
-        item.bot.vx = 0;
-        item.bot.vy = 0;
-        item.bot.state = 'wander';
-        return false; // Listeden çıkar
-      }
-      return true;
-    });
+    // 3. Zamanı dolan botları yeniden doğur
+    if (this.pendingBotRespawns.length > 0) {
+      this.pendingBotRespawns = this.pendingBotRespawns.filter(item => {
+        if (now >= item.respawnTime) {
+          const pos = this.getRandomMapPosition(600);
+          item.bot.x = pos.x;
+          item.bot.y = pos.y;
+          item.bot.health = item.bot.maxHealth;
+          item.bot.active = true;
+          item.bot.vx = 0;
+          item.bot.vy = 0;
+          item.bot.state = 'wander';
+          return false; // Kuyruktan çıkar
+        }
+        return true;
+      });
+    }
   }
 }
