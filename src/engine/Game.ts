@@ -35,21 +35,15 @@ export class Game {
     this.ctx = canvas.getContext('2d', { alpha: false })!;
 
     this.camera = new Camera();
-    this.quadTree = new QuadTree({
-      x: MAP.WIDTH / 2,
-      y: MAP.HEIGHT / 2,
-      halfWidth: MAP.WIDTH / 2,
-      halfHeight: MAP.HEIGHT / 2,
-    });
-
+    this.quadTree = new QuadTree();
     this.audio = new AudioManager();
     this.particles = new ParticleSystem();
     this.collisionSystem = new CollisionSystem(this.particles, this.audio);
     this.spawner = new EntitySpawner();
     this.bulletPool = new BulletPool(300);
 
-    // Oyuncuyu haritanın güvenli bir noktasında başlat
-    const startPos = this.spawner.getRandomMapPosition(500);
+    // Oyuncuyu haritanın güvenli bir çiftlik bölgesinde başlat
+    const startPos = this.spawner.getRandomMapPosition(800);
     this.player = new Player('player_main', startPos.x, startPos.y, playerName, playerColor);
 
     this.input = new InputManager(canvas, this.camera);
@@ -61,13 +55,12 @@ export class Game {
   }
 
   private setupEvents(): void {
-    // 1. Ekran yeniden boyutlandırma
     window.addEventListener('resize', () => {
       this.resizeCanvas();
     });
     this.resizeCanvas();
 
-    // 2. Stat yükseltme tuşları (1-8)
+    // 1-8 Sayı Tuşları ile Stat Geliştirme
     this.input.onUpgradeRequested = (statIndex: number) => {
       const statsList = [
         'movement_speed',
@@ -88,7 +81,7 @@ export class Game {
       }
     };
 
-    // 3. Canvas üzeri HUD tıklamaları (Stat butonları)
+    // Canvas üzeri dokunmatik / fare HUD tıklamaları
     this.canvas.addEventListener('pointerdown', (e: PointerEvent) => {
       const clicked = this.hud.handleClick(e.clientX, e.clientY, this.player);
       if (clicked) {
@@ -96,7 +89,7 @@ export class Game {
       }
     });
 
-    // 4. Yeniden Doğma (Respawn)
+    // Yeniden Doğma
     this.gameOverModal.onRespawn(() => {
       this.respawnPlayer();
     });
@@ -118,7 +111,7 @@ export class Game {
           textAutoFire.textContent = this.player.autoFire ? 'Oto-Ateş: AÇIK' : 'Oto-Ateş: KAPALI';
           btnAutoFire.className = this.player.autoFire
             ? 'pointer-events-auto absolute top-4 right-4 bg-red-600 border border-red-400 text-white rounded-xl px-3 py-2 text-xs font-bold shadow-lg backdrop-blur flex items-center gap-1.5 transition-all select-none'
-            : 'pointer-events-auto absolute top-4 right-4 bg-gray-900/80 border border-cyan-500/50 text-cyan-300 rounded-xl px-3 py-2 text-xs font-bold shadow-lg backdrop-blur flex items-center gap-1.5 transition-all select-none';
+            : 'pointer-events-auto absolute top-4 right-4 bg-slate-900/90 border border-cyan-500/50 text-cyan-300 rounded-xl px-3 py-2 text-xs font-bold shadow-lg backdrop-blur flex items-center gap-1.5 transition-all select-none';
         });
       }
 
@@ -136,7 +129,7 @@ export class Game {
   }
 
   public resizeCanvas(): void {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2.0); // DPR clamping
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.0);
     const w = window.innerWidth;
     const h = window.innerHeight;
 
@@ -145,6 +138,7 @@ export class Game {
     this.canvas.style.width = `${w}px`;
     this.canvas.style.height = `${h}px`;
 
+    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
     this.ctx.scale(dpr, dpr);
     this.camera.updateScreenDimensions(w, h);
   }
@@ -156,7 +150,7 @@ export class Game {
   }
 
   private respawnPlayer(): void {
-    const pos = this.spawner.getRandomMapPosition(500);
+    const pos = this.spawner.getRandomMapPosition(800);
     this.player.x = pos.x;
     this.player.y = pos.y;
     this.player.vx = 0;
@@ -167,7 +161,6 @@ export class Game {
     this.player.totalKills = 0;
     this.player.survivalTime = 0;
     this.player.evolve('basic');
-    // Statları sıfırla
     Object.keys(this.player.stats).forEach(k => {
       this.player.stats[k] = 0;
     });
@@ -176,7 +169,6 @@ export class Game {
     this.player.calculateXpToNextLevel();
     this.player.active = true;
 
-    // Kamerayı anında oyuncuya taşı
     this.camera.x = pos.x;
     this.camera.y = pos.y;
   }
@@ -191,11 +183,11 @@ export class Game {
     });
   }
 
-  // --- ANA OYUN DÖNGÜSÜ ---
+  // --- ANA OYUN DÖNGÜSÜ (60 FPS FIXED DELTA) ---
   private gameLoop(timestamp: number): void {
     if (!this.isRunning) return;
 
-    const dt = Math.min((timestamp - this.lastTime) / 1000, 0.1); // Max 100ms delta time clamp
+    const dt = Math.min((timestamp - this.lastTime) / 1000, 0.05); // Max 50ms delta clamp
     this.lastTime = timestamp;
 
     this.update(dt);
@@ -205,18 +197,45 @@ export class Game {
   }
 
   private update(dt: number): void {
-    // 1. Oyuncu Kontrolleri & Hareketi
+    const activeBullets = this.bulletPool.getActiveBullets();
+
+    // 1. Mermileri ve Şekilleri Güncelle
+    for (let i = 0; i < activeBullets.length; i++) {
+      activeBullets[i]!.update(dt);
+    }
+    for (let i = 0; i < this.spawner.shapes.length; i++) {
+      this.spawner.shapes[i]!.update(dt);
+    }
+
+    // 2. Spawner Güncelle (Şekil ve Bot yenilenmesi)
+    this.spawner.update(dt);
+
+    // 3. SpatialGrid'i her frame başında doldur
+    this.quadTree.clear();
+    if (this.player.active) this.quadTree.insert(this.player);
+    for (let i = 0; i < this.spawner.bots.length; i++) {
+      const b = this.spawner.bots[i]!;
+      if (b.active) this.quadTree.insert(b);
+    }
+    for (let i = 0; i < this.spawner.shapes.length; i++) {
+      const s = this.spawner.shapes[i]!;
+      if (s.active) this.quadTree.insert(s);
+    }
+    for (let i = 0; i < activeBullets.length; i++) {
+      const bl = activeBullets[i]!;
+      if (bl.active) this.quadTree.insert(bl);
+    }
+
+    // 4. Oyuncu Kontrolleri & Hareketi
     if (this.player.active) {
       const moveVec = this.input.getMovementVector();
       const speed = this.player.getEffectiveMovementSpeed() * 60;
 
-      // Hıza göre sürtünmeli ivmelenme
       const targetVx = moveVec.x * speed;
       const targetVy = moveVec.y * speed;
-      this.player.vx += (targetVx - this.player.vx) * Math.min(1.0, 12 * dt);
-      this.player.vy += (targetVy - this.player.vy) * Math.min(1.0, 12 * dt);
+      this.player.vx += (targetVx - this.player.vx) * Math.min(1.0, 14 * dt);
+      this.player.vy += (targetVy - this.player.vy) * Math.min(1.0, 14 * dt);
 
-      // Nişan Açısı
       if (!this.player.autoSpin) {
         this.player.rotation = this.input.getAimAngle(this.player.x, this.player.y);
       }
@@ -224,7 +243,6 @@ export class Game {
       this.player.autoFire = this.input.autoFire;
       this.player.autoSpin = this.input.autoSpin;
 
-      // Ateş Etme
       if (this.input.isFiring()) {
         this.player.shoot(this.bulletPool, (pitchMod, isHeavy) => {
           this.audio.playShoot(pitchMod, isHeavy);
@@ -232,52 +250,28 @@ export class Game {
       }
 
       this.player.update(dt);
-
-      // Kamera zoom çarpanını sınıfa göre ayarla
       this.camera.setTargetZoom(this.player.currentClass.zoomMultiplier || 1.0);
     }
 
-    // 2. Bot AI ve Hareketi
-    const activeBullets = this.bulletPool.getActiveBullets();
-    for (const bot of this.spawner.bots) {
+    // 5. Bot AI ve Hareketi
+    for (let i = 0; i < this.spawner.bots.length; i++) {
+      const bot = this.spawner.bots[i]!;
       if (bot.active) {
-        // Bot çevresindeki nesneler
         const nearby = this.quadTree.query(
           { x: bot.x, y: bot.y, halfWidth: 500, halfHeight: 500 },
           []
         ) as any[];
 
         bot.updateAI(dt, nearby, this.player, this.bulletPool, (pitchMod, isHeavy) => {
-          // Ses sadece oyuncuya yakınsa çalınır
           const distToPlayer = Math.hypot(bot.x - this.player.x, bot.y - this.player.y);
-          if (distToPlayer < 900) {
+          if (distToPlayer < 800) {
             this.audio.playShoot(pitchMod, isHeavy);
           }
         });
       }
     }
 
-    // 3. Mermileri Güncelle
-    for (const b of activeBullets) {
-      b.update(dt);
-    }
-
-    // 4. Şekilleri Güncelle
-    for (const s of this.spawner.shapes) {
-      s.update(dt);
-    }
-
-    // 5. Spawner Güncelle (Şekil ve Bot yeniden doğmaları)
-    this.spawner.update(dt);
-
-    // 6. QuadTree'yi Sıfırla ve Doldur
-    this.quadTree.clear();
-    if (this.player.active) this.quadTree.insert(this.player);
-    for (const b of this.spawner.bots) if (b.active) this.quadTree.insert(b);
-    for (const s of this.spawner.shapes) if (s.active) this.quadTree.insert(s);
-    for (const bl of activeBullets) if (bl.active) this.quadTree.insert(bl);
-
-    // 7. Çarpışmaları Hesapla
+    // 6. Çarpışmaları Hesapla
     this.collisionSystem.processAllCollisions(
       this.player,
       this.spawner.bots,
@@ -287,10 +281,10 @@ export class Game {
       (killedBy) => this.handlePlayerDeath(killedBy)
     );
 
-    // 8. Parçacık Efektlerini Güncelle
+    // 7. Parçacık Efektlerini Güncelle
     this.particles.update(dt);
 
-    // 9. Kamera Takibi
+    // 8. Kamera Takibi
     if (this.player.active) {
       this.camera.update(this.player.x, this.player.y, dt);
     }
@@ -300,8 +294,8 @@ export class Game {
     const w = this.camera.screenWidth;
     const h = this.camera.screenHeight;
 
-    // 1. Ekranı Temizle (Koyu arka plan)
-    this.ctx.fillStyle = '#0b0f19';
+    // 1. Ekranı Temizle (Diep.io tarzı temiz modern koyu arkaplan)
+    this.ctx.fillStyle = '#0f172a'; // slate-900
     this.ctx.fillRect(0, 0, w, h);
 
     // 2. Kamera Dönüşümünü Uygula (Dünya Alanı)
@@ -311,7 +305,8 @@ export class Game {
     this.renderGridAndBorders();
 
     // 4. XP Şekillerini Çiz (Viewport Culling)
-    for (const shape of this.spawner.shapes) {
+    for (let i = 0; i < this.spawner.shapes.length; i++) {
+      const shape = this.spawner.shapes[i]!;
       if (shape.active && this.camera.isVisible(shape.x, shape.y, shape.radius * 2)) {
         shape.render(this.ctx);
       }
@@ -319,14 +314,16 @@ export class Game {
 
     // 5. Mermileri Çiz (Viewport Culling)
     const activeBullets = this.bulletPool.getActiveBullets();
-    for (const bullet of activeBullets) {
+    for (let i = 0; i < activeBullets.length; i++) {
+      const bullet = activeBullets[i]!;
       if (bullet.active && this.camera.isVisible(bullet.x, bullet.y, bullet.radius * 2)) {
         bullet.render(this.ctx);
       }
     }
 
     // 6. Botları Çiz
-    for (const bot of this.spawner.bots) {
+    for (let i = 0; i < this.spawner.bots.length; i++) {
+      const bot = this.spawner.bots[i]!;
       if (bot.active && this.camera.isVisible(bot.x, bot.y, bot.radius * 2)) {
         bot.render(this.ctx);
       }
@@ -358,9 +355,8 @@ export class Game {
     );
   }
 
-  // Izgara ve Harita Sınırları Çizimi
   private renderGridAndBorders(): void {
-    const bounds = this.camera.getViewBounds(50);
+    const bounds = this.camera.getViewBounds(60);
     const gridSize = MAP.GRID_SIZE;
 
     // 1. Grid Çizgileri
@@ -370,7 +366,7 @@ export class Game {
     const endY = Math.min(MAP.HEIGHT, Math.ceil(bounds.bottom / gridSize) * gridSize);
 
     this.ctx.save();
-    this.ctx.strokeStyle = 'rgba(30, 41, 59, 0.45)';
+    this.ctx.strokeStyle = 'rgba(51, 65, 85, 0.4)'; // slate-700
     this.ctx.lineWidth = 1;
     this.ctx.beginPath();
 
@@ -385,19 +381,17 @@ export class Game {
     this.ctx.stroke();
 
     // 2. Harita Merkez Bölgesi (Alfa Beşgen Alanı Parıltısı)
-    this.ctx.fillStyle = 'rgba(236, 72, 153, 0.04)';
-    this.ctx.strokeStyle = 'rgba(236, 72, 153, 0.25)';
-    this.ctx.lineWidth = 3;
+    this.ctx.fillStyle = 'rgba(236, 72, 153, 0.05)';
+    this.ctx.strokeStyle = 'rgba(236, 72, 153, 0.35)';
+    this.ctx.lineWidth = 4;
     this.ctx.beginPath();
     this.ctx.arc(MAP.WIDTH / 2, MAP.HEIGHT / 2, MAP.CENTER_ZONE_RADIUS, 0, Math.PI * 2);
     this.ctx.fill();
     this.ctx.stroke();
 
-    // 3. Harita Dış Duvarları (Sert Kırmızı/Mavi Neon Sınırlar)
+    // 3. Harita Dış Duvarları (Koyu Kırmızı/Gri Sağlam Sınırlar)
     this.ctx.strokeStyle = '#ef4444';
-    this.ctx.lineWidth = 6;
-    this.ctx.shadowColor = '#ef4444';
-    this.ctx.shadowBlur = 15;
+    this.ctx.lineWidth = 8;
     this.ctx.strokeRect(0, 0, MAP.WIDTH, MAP.HEIGHT);
 
     this.ctx.restore();

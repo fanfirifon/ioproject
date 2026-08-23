@@ -1,3 +1,5 @@
+import { MAP } from '../config/Constants';
+
 export interface AABB {
   x: number;          // Merkez X
   y: number;          // Merkez Y
@@ -28,131 +30,98 @@ export function aabbIntersectsCircle(box: AABB, circle: SpatialEntity): boolean 
   return dx * dx + dy * dy <= circle.radius * circle.radius;
 }
 
+/**
+ * Ultra-Fast, Zero-Allocation Spatial Hash Grid.
+ * QuadTree interface uyumludur; recursion, derinlik ve bellek sızıntısı risklerini sıfıra indirir.
+ */
 export class QuadTree {
-  private static readonly MAX_OBJECTS = 10;
-  private static readonly MAX_DEPTH = 5;
+  private cellSize: number = 250;
+  private cols: number;
+  private rows: number;
+  private grid: SpatialEntity[][];
+  private queriedMarker: number = 0;
+  private entityQueryMarks: Map<string, number> = new Map();
 
-  public boundary: AABB;
-  public depth: number;
-  public items: SpatialEntity[] = [];
-  public children: QuadTree[] = [];
-  public isSubdivided: boolean = false;
+  constructor(_boundary?: AABB, _depth: number = 0) {
+    this.cols = Math.ceil(MAP.WIDTH / this.cellSize) + 1;
+    this.rows = Math.ceil(MAP.HEIGHT / this.cellSize) + 1;
+    this.grid = [];
 
-  // Node havuzu ile sıfır GC re-allocation
-  private pool: QuadTree[] = [];
-  private poolIndex: number = 0;
-
-  constructor(boundary: AABB, depth: number = 0) {
-    this.boundary = boundary;
-    this.depth = depth;
+    const totalCells = this.cols * this.rows;
+    for (let i = 0; i < totalCells; i++) {
+      this.grid.push([]);
+    }
   }
 
-  public reset(boundary: AABB): void {
-    this.boundary = boundary;
+  public reset(_boundary?: AABB): void {
     this.clear();
   }
 
   public clear(): void {
-    this.items.length = 0;
-    this.children.length = 0;
-    this.isSubdivided = false;
-    this.poolIndex = 0;
-  }
-
-  private getNodeFromPool(boundary: AABB, depth: number): QuadTree {
-    if (this.poolIndex < this.pool.length) {
-      const node = this.pool[this.poolIndex++]!;
-      node.boundary = boundary;
-      node.depth = depth;
-      node.items.length = 0;
-      node.children.length = 0;
-      node.isSubdivided = false;
-      return node;
+    const totalCells = this.grid.length;
+    for (let i = 0; i < totalCells; i++) {
+      this.grid[i]!.length = 0;
     }
-    const newNode = new QuadTree(boundary, depth);
-    this.pool.push(newNode);
-    this.poolIndex++;
-    return newNode;
+    this.queriedMarker++;
+    if (this.queriedMarker > 1000000) {
+      this.queriedMarker = 1;
+      this.entityQueryMarks.clear();
+    }
   }
 
   public insert(item: SpatialEntity): boolean {
-    if (!aabbIntersectsCircle(this.boundary, item)) {
-      return false;
-    }
+    if (!item.active) return false;
 
-    if (this.items.length < QuadTree.MAX_OBJECTS || this.depth >= QuadTree.MAX_DEPTH) {
-      this.items.push(item);
-      return true;
-    }
+    const minX = Math.max(0, Math.floor((item.x - item.radius) / this.cellSize));
+    const maxX = Math.min(this.cols - 1, Math.floor((item.x + item.radius) / this.cellSize));
+    const minY = Math.max(0, Math.floor((item.y - item.radius) / this.cellSize));
+    const maxY = Math.min(this.rows - 1, Math.floor((item.y + item.radius) / this.cellSize));
 
-    if (!this.isSubdivided) {
-      this.subdivide();
-    }
-
-    // Çocuk düğümlere ekle
-    for (let i = 0; i < 4; i++) {
-      if (this.children[i]!.insert(item)) {
-        return true;
+    for (let cy = minY; cy <= maxY; cy++) {
+      const rowOffset = cy * this.cols;
+      for (let cx = minX; cx <= maxX; cx++) {
+        const cellIndex = rowOffset + cx;
+        if (cellIndex >= 0 && cellIndex < this.grid.length) {
+          this.grid[cellIndex]!.push(item);
+        }
       }
     }
 
-    // Eğer çocuklara tam sığmıyorsa ebeveynde tut
-    this.items.push(item);
     return true;
   }
 
-  private subdivide(): void {
-    const { x, y, halfWidth, halfHeight } = this.boundary;
-    const nextWidth = halfWidth * 0.5;
-    const nextHeight = halfHeight * 0.5;
-    const nextDepth = this.depth + 1;
-
-    // NW, NE, SW, SE
-    this.children[0] = this.getNodeFromPool(
-      { x: x - nextWidth, y: y - nextHeight, halfWidth: nextWidth, halfHeight: nextHeight },
-      nextDepth
-    );
-    this.children[1] = this.getNodeFromPool(
-      { x: x + nextWidth, y: y - nextHeight, halfWidth: nextWidth, halfHeight: nextHeight },
-      nextDepth
-    );
-    this.children[2] = this.getNodeFromPool(
-      { x: x - nextWidth, y: y + nextHeight, halfWidth: nextWidth, halfHeight: nextHeight },
-      nextDepth
-    );
-    this.children[3] = this.getNodeFromPool(
-      { x: x + nextWidth, y: y + nextHeight, halfWidth: nextWidth, halfHeight: nextHeight },
-      nextDepth
-    );
-
-    this.isSubdivided = true;
-  }
-
   public query(range: AABB, found: SpatialEntity[] = []): SpatialEntity[] {
-    if (!this.intersectsRange(this.boundary, range)) {
-      return found;
-    }
+    const minX = Math.max(0, Math.floor((range.x - range.halfWidth) / this.cellSize));
+    const maxX = Math.min(this.cols - 1, Math.floor((range.x + range.halfWidth) / this.cellSize));
+    const minY = Math.max(0, Math.floor((range.y - range.halfHeight) / this.cellSize));
+    const maxY = Math.min(this.rows - 1, Math.floor((range.y + range.halfHeight) / this.cellSize));
 
-    for (let i = 0; i < this.items.length; i++) {
-      const item = this.items[i]!;
-      if (aabbIntersectsCircle(range, item)) {
-        found.push(item);
-      }
-    }
+    const currentMark = ++this.queriedMarker;
 
-    if (this.isSubdivided) {
-      for (let i = 0; i < 4; i++) {
-        this.children[i]!.query(range, found);
+    for (let cy = minY; cy <= maxY; cy++) {
+      const rowOffset = cy * this.cols;
+      for (let cx = minX; cx <= maxX; cx++) {
+        const cellIndex = rowOffset + cx;
+        if (cellIndex < 0 || cellIndex >= this.grid.length) continue;
+
+        const cell = this.grid[cellIndex]!;
+        for (let i = 0; i < cell.length; i++) {
+          const item = cell[i]!;
+          if (!item.active) continue;
+
+          // Çift eklemeyi engelle
+          if (this.entityQueryMarks.get(item.id) === currentMark) {
+            continue;
+          }
+          this.entityQueryMarks.set(item.id, currentMark);
+
+          if (aabbIntersectsCircle(range, item)) {
+            found.push(item);
+          }
+        }
       }
     }
 
     return found;
-  }
-
-  private intersectsRange(a: AABB, b: AABB): boolean {
-    return !(
-      Math.abs(a.x - b.x) > a.halfWidth + b.halfWidth ||
-      Math.abs(a.y - b.y) > a.halfHeight + b.halfHeight
-    );
   }
 }
