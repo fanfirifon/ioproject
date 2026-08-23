@@ -1,5 +1,4 @@
 import { Player } from '../entities/Player';
-import { Bot } from '../entities/Bot';
 import { Shape } from '../entities/Shape';
 import { MAP } from '../config/Constants';
 
@@ -10,7 +9,7 @@ export class Minimap {
   public render(
     ctx: CanvasRenderingContext2D,
     player: Player,
-    bots: Bot[],
+    otherPlayers: Player[],
     shapes: Shape[],
     screenWidth: number,
     screenHeight: number
@@ -52,18 +51,19 @@ export class Minimap {
       }
     }
 
-    // 4. Botlar (Kırmızı Noktalar)
-    for (let i = 0; i < bots.length; i++) {
-      const bot = bots[i]!;
-      if (bot.active) {
-        ctx.fillStyle = '#f87171';
+    // 4. Diğer Oyuncular & Botlar
+    for (let i = 0; i < otherPlayers.length; i++) {
+      const op = otherPlayers[i]!;
+      if (op.active && op.id !== player.id) {
+        // Gerçek online oyuncular yeşilimsi/kendi renginde, botlar kırmızı
+        ctx.fillStyle = op.type === 'bot' ? '#f87171' : '#34d399';
         ctx.beginPath();
-        ctx.arc(bot.x * scale, bot.y * scale, 1.8, 0, Math.PI * 2);
+        ctx.arc(op.x * scale, op.y * scale, op.type === 'bot' ? 1.8 : 2.5, 0, Math.PI * 2);
         ctx.fill();
       }
     }
 
-    // 5. Oyuncu (Parlak Cyan + Görüş Konisi)
+    // 5. Yerel Oyuncu (Parlak Cyan + Görüş Konisi)
     if (player.active) {
       const px = player.x * scale;
       const py = player.y * scale;

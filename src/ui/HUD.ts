@@ -1,5 +1,4 @@
 import { Player } from '../entities/Player';
-import { Bot } from '../entities/Bot';
 import { Shape } from '../entities/Shape';
 import { Minimap } from './Minimap';
 import { KillFeedEntry } from '../engine/CollisionSystem';
@@ -20,57 +19,69 @@ export class HUD {
   private statButtonHitboxes: StatButtonHitbox[] = [];
   public onEvolveSelected?: (classId: string) => void;
 
+  // DOM Cache
+  private evolutionOverlay: HTMLElement | null;
+  private evolutionContainer: HTMLElement | null;
+  private lastRenderedEvolutionsKey: string = '';
+
   constructor() {
     this.minimap = new Minimap();
+    this.evolutionOverlay = document.getElementById('evolutionOverlay');
+    this.evolutionContainer = document.getElementById('evolutionCards');
   }
 
   public render(
     ctx: CanvasRenderingContext2D,
     player: Player,
-    bots: Bot[],
+    otherPlayers: Player[],
     shapes: Shape[],
     killFeed: KillFeedEntry[],
+    onlineCount: number,
+    botCount: number,
     screenWidth: number,
     screenHeight: number
   ): void {
     // 1. Sağ Alt: Minimap
-    this.minimap.render(ctx, player, bots, shapes, screenWidth, screenHeight);
+    this.minimap.render(ctx, player, otherPlayers, shapes, screenWidth, screenHeight);
 
     // 2. Sağ Üst: Lider Tablosu (Leaderboard)
-    this.drawLeaderboard(ctx, player, bots, screenWidth);
+    this.drawLeaderboard(ctx, player, otherPlayers, screenWidth);
 
-    // 3. Alt Orta: XP ve Seviye Çubuğu
+    // 3. Sol Üst: Çok Oyunculu Durum Rozeti (Online / Bot Sayısı)
+    this.drawServerStatusBadge(ctx, onlineCount, botCount);
+
+    // 4. Alt Orta: XP ve Seviye Çubuğu
     this.drawXPBar(ctx, player, screenWidth, screenHeight);
 
-    // 4. Sol Alt: 8 Stat Geliştirme Paneli
+    // 5. Sol Alt: 8 Stat Geliştirme Paneli
     this.drawStatPanel(ctx, player, screenHeight);
 
-    // 5. Sol Üst: Kill Feed (Leş Bildirimleri)
+    // 6. Sol: Kill Feed (Leş Bildirimleri)
     this.drawKillFeed(ctx, killFeed);
 
-    // 6. Üst Orta: Durum Rozetleri (Oto-Ateş & Oto-Dönüş)
+    // 7. Üst Orta: Durum Rozetleri (Oto-Ateş & Oto-Dönüş)
     this.drawStatusBadges(ctx, player, screenWidth);
 
-    // 7. Sınıf Evrim Bildirimi / DOM Overlay Güncellemesi
+    // 8. Sınıf Evrim Bildirimi / DOM Overlay Güncellemesi
     this.updateEvolutionOverlay(player);
   }
 
   // 1. LİDER TABLOSU (LEADERBOARD)
-  private drawLeaderboard(ctx: CanvasRenderingContext2D, player: Player, bots: Bot[], screenWidth: number): void {
-    const list: Player[] = [player, ...bots].filter(e => e.active);
+  private drawLeaderboard(ctx: CanvasRenderingContext2D, player: Player, otherPlayers: Player[], screenWidth: number): void {
+    const list: Player[] = [player, ...otherPlayers].filter(e => e.active);
     list.sort((a, b) => (b.level * 100 + b.xp) - (a.level * 100 + a.xp));
 
     const top8 = list.slice(0, 8);
-    const boxWidth = 190;
+    const boxWidth = 195;
     const itemHeight = 19;
     const boxHeight = top8.length * itemHeight + 28;
     const x = screenWidth - boxWidth - 14;
-    const y = 14;
+    const y = 44; // Üst butonların altına hizala
 
     ctx.save();
     ctx.translate(x, y);
 
-    // Arka Plan (Diep/Survev modern camgöbeği/lacivert)
+    // Arka Plan
     ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
     ctx.strokeStyle = 'rgba(51, 65, 85, 0.7)';
     ctx.lineWidth = 1;
@@ -99,7 +110,7 @@ export class HUD {
 
       ctx.font = isSelf ? '800 11px "Plus Jakarta Sans", sans-serif' : '600 10.5px "Plus Jakarta Sans", sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillStyle = isSelf ? '#38bdf8' : '#e2e8f0';
+      ctx.fillStyle = isSelf ? '#38bdf8' : (item.type === 'bot' ? '#e2e8f0' : '#34d399');
 
       // Sıra numarası
       ctx.fillText(`${index + 1}.`, 10, iy);
@@ -117,7 +128,39 @@ export class HUD {
     ctx.restore();
   }
 
-  // 2. XP VE SEVİYE ÇUBUĞU
+  // 2. ÇEVRİMİÇİ VE BOT DURUM ROZETİ (SOL ÜST)
+  private drawServerStatusBadge(ctx: CanvasRenderingContext2D, onlineCount: number, botCount: number): void {
+    const x = 14;
+    const y = 14;
+    const width = 175;
+    const height = 24;
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.strokeStyle = 'rgba(51, 65, 85, 0.7)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(0, 0, width, height, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = '700 10px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#34d399';
+    ctx.fillText(`🟢 Canlı: ${onlineCount}`, 10, 16);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText('|', 82, 16);
+
+    ctx.fillStyle = '#f87171';
+    ctx.fillText(`🤖 Bot: ${botCount}`, 94, 16);
+
+    ctx.restore();
+  }
+
+  // 3. XP VE SEVİYE ÇUBUĞU
   private drawXPBar(ctx: CanvasRenderingContext2D, player: Player, screenWidth: number, screenHeight: number): void {
     const barWidth = Math.min(460, screenWidth - 280);
     const barHeight = 22;
@@ -166,7 +209,7 @@ export class HUD {
     ctx.strokeText(xpLabel, x + barWidth / 2, y + barHeight / 2);
     ctx.fillText(xpLabel, x + barWidth / 2, y + barHeight / 2);
 
-    // Kalan Puan Rozeti (Animasyonlu parıltı)
+    // Kalan Puan Rozeti
     if (player.availablePoints > 0) {
       const badgeText = `+${player.availablePoints} GELİŞTİRME PUANI`;
       ctx.font = '900 12px "Plus Jakarta Sans", sans-serif';
@@ -180,7 +223,7 @@ export class HUD {
     ctx.restore();
   }
 
-  // 3. STAT GELİŞTİRME PANELİ (SOL ALT)
+  // 4. STAT GELİŞTİRME PANELİ (SOL ALT)
   private drawStatPanel(ctx: CanvasRenderingContext2D, player: Player, screenHeight: number): void {
     const rowHeight = 18;
     const panelWidth = 230;
@@ -259,11 +302,11 @@ export class HUD {
     ctx.restore();
   }
 
-  // 4. KILL FEED (LEŞ BİLDİRİMLERİ)
+  // 5. KILL FEED (LEŞ BİLDİRİMLERİ)
   private drawKillFeed(ctx: CanvasRenderingContext2D, killFeed: KillFeedEntry[]): void {
     const now = performance.now();
     const x = 14;
-    let y = 14;
+    let y = 46;
 
     ctx.save();
     ctx.font = '700 11px "Plus Jakarta Sans", sans-serif';
@@ -296,7 +339,7 @@ export class HUD {
     ctx.restore();
   }
 
-  // 5. DURUM ROZETLERİ (OTO-ATEŞ & OTO-DÖNÜŞ)
+  // 6. DURUM ROZETLERİ (OTO-ATEŞ & OTO-DÖNÜŞ)
   private drawStatusBadges(ctx: CanvasRenderingContext2D, player: Player, screenWidth: number): void {
     let offsetX = screenWidth / 2 - 120;
     const y = 14;
@@ -330,20 +373,19 @@ export class HUD {
     ctx.restore();
   }
 
-  // 6. SINIF EVRİM PANELİ
+  // 7. SINIF EVRİM PANELİ (Optimize DOM)
   private updateEvolutionOverlay(player: Player): void {
-    const overlay = document.getElementById('evolutionOverlay');
-    const container = document.getElementById('evolutionCards');
-    if (!overlay || !container) return;
+    if (!this.evolutionOverlay || !this.evolutionContainer) return;
 
     const available = getAvailableEvolutions(player.currentClass.id, player.level);
+    const key = available.map(a => a.id).join(',');
 
     if (available.length > 0 && player.active) {
-      overlay.classList.remove('hidden');
+      this.evolutionOverlay.classList.remove('hidden');
 
-      const currentCards = container.querySelectorAll('.evolution-card');
-      if (currentCards.length !== available.length) {
-        container.innerHTML = '';
+      if (this.lastRenderedEvolutionsKey !== key) {
+        this.lastRenderedEvolutionsKey = key;
+        this.evolutionContainer.innerHTML = '';
 
         available.forEach((wc: WeaponClass) => {
           const btn = document.createElement('button');
@@ -357,15 +399,20 @@ export class HUD {
 
           btn.addEventListener('click', () => {
             player.evolve(wc.id);
-            overlay.classList.add('hidden');
+            if (this.evolutionOverlay) this.evolutionOverlay.classList.add('hidden');
             if (this.onEvolveSelected) this.onEvolveSelected(wc.id);
           });
 
-          container.appendChild(btn);
+          if (this.evolutionContainer) {
+            this.evolutionContainer.appendChild(btn);
+          }
         });
       }
     } else {
-      overlay.classList.add('hidden');
+      if (this.evolutionOverlay) {
+        this.evolutionOverlay.classList.add('hidden');
+      }
+      this.lastRenderedEvolutionsKey = '';
     }
   }
 

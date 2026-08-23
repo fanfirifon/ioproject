@@ -21,21 +21,26 @@ export class EntitySpawner {
     this.initShapes();
   }
 
-  // 1. Oyun Başında Botları Oluştur
+  // 1. Oyun Başında Başlangıç Botlarını Oluştur
   private initBots(): void {
     this.bots = [];
     for (let i = 0; i < BOT_CONFIG.COUNT; i++) {
-      const name = BOT_CONFIG.BOT_NAMES[i % BOT_CONFIG.BOT_NAMES.length]!;
-      const color = COLOR_PALETTE[(i + 1) % COLOR_PALETTE.length]!;
-      const pos = this.getRandomMapPosition(500);
-
-      const bot = new Bot(`bot_${i}`, pos.x, pos.y, name, color);
-      const startLvl = 1 + Math.floor(Math.random() * 2);
-      for (let l = 1; l < startLvl; l++) {
-        bot.addXP(bot.xpToNextLevel);
-      }
-      this.bots.push(bot);
+      this.createNewBot(i);
     }
+  }
+
+  private createNewBot(index: number): Bot {
+    const name = BOT_CONFIG.BOT_NAMES[index % BOT_CONFIG.BOT_NAMES.length]!;
+    const color = COLOR_PALETTE[(index + 1) % COLOR_PALETTE.length]!;
+    const pos = this.getRandomMapPosition(600);
+
+    const bot = new Bot(`bot_${index}_${Math.floor(Math.random() * 1000)}`, pos.x, pos.y, name, color);
+    const startLvl = 1 + Math.floor(Math.random() * 3);
+    for (let l = 1; l < startLvl; l++) {
+      bot.addXP(bot.xpToNextLevel);
+    }
+    this.bots.push(bot);
+    return bot;
   }
 
   // 2. Oyun Başında Şekilleri Dağıt
@@ -73,7 +78,12 @@ export class EntitySpawner {
     };
   }
 
-  public update(dt: number): void {
+  /**
+   * Spawner Güncellemesi:
+   * targetBotCount parametresi sayesinde gerçek online oyuncu sayısına göre
+   * bot sayısı dinamik olarak dengelenir (Oyuncu azsa bot artar, oyuncu çoksa bot azalır).
+   */
+  public update(dt: number, targetBotCount: number = BOT_CONFIG.COUNT): void {
     const now = performance.now();
 
     // 1. Ölü Şekilleri Temizle ve Eksikleri Doldur
@@ -90,11 +100,24 @@ export class EntitySpawner {
       }
     }
 
-    // 2. Ölü Botları Takip Et (Tekil kayıt kontrolü!)
+    // 2. Dinamik Bot Dengeleme: Eksik botları oluştur
+    const activeBots = this.bots.filter(b => b.active);
+    if (activeBots.length < targetBotCount && this.bots.length < targetBotCount + 5) {
+      const neededBots = targetBotCount - activeBots.length;
+      for (let i = 0; i < neededBots; i++) {
+        this.createNewBot(this.bots.length + i);
+      }
+    }
+
+    // 3. Ölü Botları Takip Et (Eğer aktif bot hedef kotanın altındaysa yeniden doğur)
     for (let i = 0; i < this.bots.length; i++) {
       const bot = this.bots[i]!;
       if (!bot.active) {
-        // Zaten kuyrukta mı kontrol et (Döngü donmasını engelleyen kritik kontrol)
+        // Hedef bot sayısı aşılmışsa fazla botu kuyruğa alma
+        if (activeBots.length >= targetBotCount) {
+          continue;
+        }
+
         const exists = this.pendingBotRespawns.some(p => p.botId === bot.id);
         if (!exists) {
           const delay =
@@ -109,7 +132,7 @@ export class EntitySpawner {
       }
     }
 
-    // 3. Zamanı dolan botları yeniden doğur
+    // 4. Zamanı dolan botları yeniden doğur
     if (this.pendingBotRespawns.length > 0) {
       this.pendingBotRespawns = this.pendingBotRespawns.filter(item => {
         if (now >= item.respawnTime) {

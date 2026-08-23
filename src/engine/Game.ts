@@ -9,6 +9,7 @@ import { BulletPool } from '../entities/Bullet';
 import { InputManager } from '../controls/InputManager';
 import { HUD } from '../ui/HUD';
 import { GameOverModal } from '../ui/GameOverModal';
+import { NetworkManager } from '../network/NetworkManager';
 import { MAP } from '../config/Constants';
 
 export class Game {
@@ -25,6 +26,7 @@ export class Game {
   public input: InputManager;
   public hud: HUD;
   public gameOverModal: GameOverModal;
+  public network: NetworkManager;
 
   public player: Player;
   public isRunning: boolean = false;
@@ -40,9 +42,10 @@ export class Game {
     this.particles = new ParticleSystem();
     this.collisionSystem = new CollisionSystem(this.particles, this.audio);
     this.spawner = new EntitySpawner();
-    this.bulletPool = new BulletPool(300);
+    this.bulletPool = new BulletPool(400);
+    this.network = new NetworkManager();
 
-    // Oyuncuyu haritanın güvenli bir dış bölgesinde başlat (Merkezden uzakta)
+    // Oyuncuyu haritanın güvenli bir dış bölgesinde başlat
     const startPos = this.spawner.getRandomMapPosition(1000);
     this.player = new Player('player_main', startPos.x, startPos.y, playerName, playerColor);
     this.camera.x = startPos.x;
@@ -54,6 +57,19 @@ export class Game {
 
     this.setupEvents();
     this.setupMobileControls();
+
+    // Ağdan gelen leş bildirimlerini kill feed'e ekle
+    this.network.onKillReceived = (killer, victim, killerColor) => {
+      this.collisionSystem.killFeed.unshift({
+        killer,
+        victim,
+        killerColor,
+        time: performance.now(),
+      });
+      if (this.collisionSystem.killFeed.length > 5) {
+        this.collisionSystem.killFeed.pop();
+      }
+    };
   }
 
   private setupEvents(): void {
@@ -176,7 +192,6 @@ export class Game {
     this.isRunning = true;
     this.lastTime = performance.now();
 
-    // Üst kontrol barını göster
     const topBar = document.getElementById('topControlBar');
     if (topBar) {
       topBar.classList.remove('hidden');
@@ -196,7 +211,7 @@ export class Game {
     this.player.availablePoints = 0;
     this.player.totalKills = 0;
     this.player.survivalTime = 0;
-    this.player.invulnerableTimer = 3.5; // Doğuş kalkanı
+    this.player.invulnerableTimer = 3.5;
     this.player.evolve('basic');
     Object.keys(this.player.stats).forEach(k => {
       this.player.stats[k] = 0;
@@ -220,23 +235,31 @@ export class Game {
     });
   }
 
-  // --- ANA OYUN DÖNGÜSÜ (60 FPS FIXED DELTA) ---
+  // --- ANA OYUN DÖNGÜSÜ (Kilitlenmeyi ve donmayı %100 engelleyen try-catch korumalı döngü) ---
   private gameLoop(timestamp: number): void {
     if (!this.isRunning) return;
 
-    const dt = Math.max(0.001, Math.min((timestamp - this.lastTime) / 1000, 0.05));
-    this.lastTime = timestamp;
+    try {
+      const dt = Math.max(0.001, Math.min((timestamp - this.lastTime) / 1000, 0.05));
+      this.lastTime = timestamp;
 
-    this.update(dt);
-    this.render();
+      this.update(dt);
+      this.render();
+    } catch (err) {
+      console.error('SurvIO Game Loop Hatası:', err);
+    }
 
     requestAnimationFrame(this.gameLoop.bind(this));
   }
 
   private update(dt: number): void {
     const activeBullets = this.bulletPool.getActiveBullets();
+    const remotePlayers = this.network.getActiveRemotePlayers();
 
-    // 1. Mermileri ve Şekilleri Güncelle
+    // 1. Ağ Yöneticisini Güncelle (Remote Players)
+    this.network.update(dt);
+
+    // 2. Mermileri ve Şekilleri Güncelle
     for (let i = 0; i < activeBullets.length; i++) {
       activeBullets[i]!.update(dt);
     }
@@ -244,12 +267,19 @@ export class Game {
       this.spawner.shapes[i]!.update(dt);
     }
 
-    // 2. Spawner Güncelle (Şekil ve Bot yenilenmesi)
-    this.spawner.update(dt);
+    // 3. Spawner Güncelle (Dinamik Bot Dengeleme: Oyuncu çoksa bot az, oyuncu azsa bot çok)
+    const targetBotCount = this.network.getDynamicTargetBotCount();
+    this.spawner.update(dt, targetBotCount);
 
-    // 3. SpatialGrid'i her frame başında doldur
+    // 4. SpatialGrid'i her frame başında doldur
     this.quadTree.clear();
     if (this.player.active) this.quadTree.insert(this.player);
+
+    for (let i = 0; i < remotePlayers.length; i++) {
+      const rp = remotePlayers[i]!;
+      if (rp.active) this.quadTree.insert(rp);
+    }
+
     for (let i = 0; i < this.spawner.bots.length; i++) {
       const b = this.spawner.bots[i]!;
       if (b.active) this.quadTree.insert(b);
@@ -263,7 +293,7 @@ export class Game {
       if (bl.active) this.quadTree.insert(bl);
     }
 
-    // 4. Oyuncu Kontrolleri & Hareketi
+    // 5. Oyuncu Kontrolleri & Hareketi
     if (this.player.active) {
       const moveVec = this.input.getMovementVector();
       const speed = this.player.getEffectiveMovementSpeed() * 60;
@@ -288,9 +318,12 @@ export class Game {
 
       this.player.update(dt);
       this.camera.setTargetZoom(this.player.currentClass.zoomMultiplier || 1.0);
+
+      // Konumu ve durumu çevrimiçi ağa yayınla
+      this.network.broadcastPlayerState(this.player);
     }
 
-    // 5. Bot AI ve Hareketi
+    // 6. Bot AI ve Hareketi
     for (let i = 0; i < this.spawner.bots.length; i++) {
       const bot = this.spawner.bots[i]!;
       if (bot.active) {
@@ -308,20 +341,23 @@ export class Game {
       }
     }
 
-    // 6. Çarpışmaları Hesapla
+    // 7. Çarpışmaları Hesapla (Oyuncu, Uzak Oyuncular, Botlar, Mermiler, Şekiller)
     this.collisionSystem.processAllCollisions(
       this.player,
-      this.spawner.bots,
+      [...remotePlayers, ...this.spawner.bots] as any,
       activeBullets,
       this.spawner.shapes,
       this.quadTree,
-      (killedBy) => this.handlePlayerDeath(killedBy)
+      (killedBy) => {
+        this.network.broadcastKill(killedBy, this.player.name, '#ef4444');
+        this.handlePlayerDeath(killedBy);
+      }
     );
 
-    // 7. Parçacık Efektlerini Güncelle
+    // 8. Parçacık Efektlerini Güncelle
     this.particles.update(dt);
 
-    // 8. Kamera Takibi
+    // 9. Kamera Takibi
     if (this.player.active) {
       this.camera.update(this.player.x, this.player.y, dt);
     }
@@ -330,9 +366,10 @@ export class Game {
   private render(): void {
     const w = this.camera.screenWidth;
     const h = this.camera.screenHeight;
+    const remotePlayers = this.network.getActiveRemotePlayers();
 
-    // 1. Ekranı Temizle (Diep.io tarzı temiz modern koyu arkaplan)
-    this.ctx.fillStyle = '#0f172a'; // slate-900
+    // 1. Ekranı Temizle
+    this.ctx.fillStyle = '#0f172a';
     this.ctx.fillRect(0, 0, w, h);
 
     // 2. Kamera Dönüşümünü Uygula (Dünya Alanı)
@@ -366,27 +403,41 @@ export class Game {
       }
     }
 
-    // 7. Oyuncuyu Çiz
+    // 7. Uzak Çevrimiçi Oyuncuları Çiz
+    for (let i = 0; i < remotePlayers.length; i++) {
+      const rp = remotePlayers[i]!;
+      if (rp.active && this.camera.isVisible(rp.x, rp.y, rp.radius * 2)) {
+        rp.render(this.ctx);
+      }
+    }
+
+    // 8. Yerel Oyuncuyu Çiz
     if (this.player.active) {
       this.player.render(this.ctx);
     }
 
-    // 8. Parçacıkları Çiz
+    // 9. Parçacıkları Çiz
     this.particles.render(this.ctx, this.camera);
 
-    // 9. Kamera Dönüşümünü Sıfırla (Ekran Alanı)
+    // 10. Kamera Dönüşümünü Sıfırla (Ekran Alanı)
     this.camera.restoreTransform(this.ctx);
 
-    // 10. Mobil Joystick Görsellerini Çiz
+    // 11. Mobil Joystick Görsellerini Çiz
     this.input.joystick.render(this.ctx);
 
-    // 11. HUD Çiz (Sağlık, XP, Statlar, Liderlik, Minimap)
+    // 12. HUD Çiz (Sağlık, XP, Statlar, Liderlik, Minimap, Online / Bot Sayısı)
+    const allOtherPlayers = [...remotePlayers, ...this.spawner.bots];
+    const onlineCount = remotePlayers.length + 1;
+    const botCount = this.spawner.bots.filter(b => b.active).length;
+
     this.hud.render(
       this.ctx,
       this.player,
-      this.spawner.bots,
+      allOtherPlayers,
       this.spawner.shapes,
       this.collisionSystem.killFeed,
+      onlineCount,
+      botCount,
       w,
       h
     );
@@ -403,7 +454,7 @@ export class Game {
     const endY = Math.min(MAP.HEIGHT, Math.ceil(bounds.bottom / gridSize) * gridSize);
 
     this.ctx.save();
-    this.ctx.strokeStyle = 'rgba(51, 65, 85, 0.4)'; // slate-700
+    this.ctx.strokeStyle = 'rgba(51, 65, 85, 0.4)';
     this.ctx.lineWidth = 1;
     this.ctx.beginPath();
 
@@ -426,7 +477,7 @@ export class Game {
     this.ctx.fill();
     this.ctx.stroke();
 
-    // 3. Harita Dış Duvarları (Koyu Kırmızı/Gri Sağlam Sınırlar)
+    // 3. Harita Dış Duvarları
     this.ctx.strokeStyle = '#ef4444';
     this.ctx.lineWidth = 8;
     this.ctx.strokeRect(0, 0, MAP.WIDTH, MAP.HEIGHT);
