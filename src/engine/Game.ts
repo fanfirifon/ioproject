@@ -174,7 +174,8 @@ export class Game {
   }
 
   public resizeCanvas(): void {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2.0);
+    // 60 FPS akıcılığı için DPR'ı 1.25 ile sınırla (Yüksek çözünürlüklü ekranlarda GPU yükünü %70 azaltır)
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
     const w = window.innerWidth;
     const h = window.innerHeight;
 

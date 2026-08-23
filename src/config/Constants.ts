@@ -12,7 +12,7 @@ export interface StatAttribute {
 export const MAP = {
   WIDTH: 8000,
   HEIGHT: 8000,
-  GRID_SIZE: 50,
+  GRID_SIZE: 80,
   CENTER_ZONE_RADIUS: 900,
   BORDER_PUSH_FORCE: 4.0,
 };
@@ -131,9 +131,9 @@ export const BOT_CONFIG = {
 };
 
 export const SHAPE_CONFIG = {
-  MAX_ENTITIES: 650, // Ekstra büyük haritada bol farm kaynağı
-  RESPAWN_BATCH: 20,
-  RESPAWN_INTERVAL_MS: 300,
+  MAX_ENTITIES: 450, // 8000x8000 harita için en akıcı 60 FPS performans dengesi
+  RESPAWN_BATCH: 12,
+  RESPAWN_INTERVAL_MS: 350,
 };
 
 export const BULLET_CONFIG = {

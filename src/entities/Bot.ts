@@ -13,13 +13,14 @@ export class Bot extends Player {
   public wanderAngle: number = Math.random() * Math.PI * 2;
   public targetEntity: Entity | null = null;
   public targetAimAngle: number = 0;
+  private aiTickTimer: number = Math.random() * 0.06;
 
   constructor(id: string, x: number, y: number, name: string, color: string) {
     super(id, x, y, name, color);
     this.type = 'bot';
   }
 
-  // Yapay Zeka Güncellemesi (Her frame)
+  // Yapay Zeka Güncellemesi (20 Hz karar döngüsü + 60 Hz pürüzsüz fizik)
   public updateAI(
     dt: number,
     nearbyEntities: Entity[],
@@ -30,46 +31,55 @@ export class Bot extends Player {
     if (!this.active) return;
 
     this.stateTimer -= dt;
+    this.aiTickTimer -= dt;
 
-    // 1. Can kontrolü -> Kaçış (Flee)
-    const hpRatio = this.health / this.maxHealth;
-    if (hpRatio <= BOT_CONFIG.FLEE_HP_RATIO) {
-      this.state = 'flee';
+    // Karar verme ve hedef arama döngüsü (~20 Hz)
+    if (this.aiTickTimer <= 0) {
+      this.aiTickTimer = 0.05 + Math.random() * 0.02;
+
+      // 1. Can kontrolü -> Kaçış (Flee)
+      const hpRatio = this.health / this.maxHealth;
+      if (hpRatio <= BOT_CONFIG.FLEE_HP_RATIO) {
+        this.state = 'flee';
+      }
+
+      // 2. Durum Makinesi (State Machine) Mantığı
+      switch (this.state) {
+        case 'flee':
+          this.handleFleeState(nearbyEntities, player, dt);
+          break;
+
+        case 'combat':
+          this.handleCombatState(nearbyEntities, player, dt, bulletPool, onShootSound);
+          break;
+
+        case 'farming':
+          this.handleFarmingState(nearbyEntities, dt, bulletPool, onShootSound);
+          break;
+
+        case 'wander':
+        default:
+          this.handleWanderState(nearbyEntities, player, dt, bulletPool, onShootSound);
+          break;
+      }
+
+      // 3. Otomatik Stat ve Evrim
+      this.autoUpgradeStats();
+      this.autoEvolveClass();
+    } else {
+      // Ara frame'lerde hedefe ateş etmeye devam et
+      if (this.state === 'farming' || this.state === 'combat') {
+        this.shoot(bulletPool, onShootSound);
+      }
     }
 
-    // 2. Durum Makinesi (State Machine) Mantığı
-    switch (this.state) {
-      case 'flee':
-        this.handleFleeState(nearbyEntities, player, dt);
-        break;
-
-      case 'combat':
-        this.handleCombatState(nearbyEntities, player, dt, bulletPool, onShootSound);
-        break;
-
-      case 'farming':
-        this.handleFarmingState(nearbyEntities, dt, bulletPool, onShootSound);
-        break;
-
-      case 'wander':
-      default:
-        this.handleWanderState(nearbyEntities, player, dt, bulletPool, onShootSound);
-        break;
-    }
-
-    // 3. Otomatik Stat ve Evrim
-    this.autoUpgradeStats();
-    this.autoEvolveClass();
-
-    // 4. Fizik ve Rotasyon Güncellemesi
-    // Rotasyonu hedef nişan açısına doğru yumuşak çevir
+    // 4. Fizik ve Rotasyon Güncellemesi (60 FPS pürüzsüz)
     const angleDiff = Math.atan2(
       Math.sin(this.targetAimAngle - this.rotation),
       Math.cos(this.targetAimAngle - this.rotation)
     );
-    this.rotation += angleDiff * Math.min(1.0, 10.0 * dt);
+    this.rotation += angleDiff * Math.min(1.0, 12.0 * dt);
 
-    // Ana Player update'i (sürtünme, can yenilemesi, geri tepme)
     super.update(dt);
   }
 
@@ -103,14 +113,12 @@ export class Bot extends Player {
       return;
     }
 
-    // Gezinme hareketi
     const speed = this.getEffectiveMovementSpeed() * 35;
     this.vx = Math.cos(this.wanderAngle) * speed;
     this.vy = Math.sin(this.wanderAngle) * speed;
     this.targetAimAngle = this.wanderAngle;
 
-    // Ara sıra etrafta ateş et
-    if (Math.random() < 0.02) {
+    if (Math.random() < 0.03) {
       this.shoot(bulletPool, onShootSound);
     }
   }
@@ -138,7 +146,6 @@ export class Bot extends Player {
 
     this.targetAimAngle = Math.atan2(dy, dx);
 
-    // Şekle çok yaklaşmadan güvenli mesafede (140-200px) kal
     const speed = this.getEffectiveMovementSpeed() * 40;
     if (dist > 180) {
       this.vx = Math.cos(this.targetAimAngle) * speed;
@@ -148,7 +155,6 @@ export class Bot extends Player {
       this.vy = -Math.sin(this.targetAimAngle) * (speed * 0.3);
     }
 
-    // Şekle ateş et
     this.shoot(bulletPool, onShootSound);
   }
 
@@ -174,7 +180,7 @@ export class Bot extends Player {
       return;
     }
 
-    // Lead Prediction (Hedefin hızına göre gelecekteki konumuna nişan al)
+    // Lead Prediction
     const bulletSpeed = this.getEffectiveBulletSpeed() * 60;
     const timeToHit = dist / Math.max(1, bulletSpeed);
     const predictedX = this.targetEntity.x + this.targetEntity.vx * timeToHit * 0.7;
@@ -182,34 +188,28 @@ export class Bot extends Player {
 
     this.targetAimAngle = Math.atan2(predictedY - this.y, predictedX - this.x);
 
-    // İdeal savaş mesafesini koru (250 - 400px arası)
     const speed = this.getEffectiveMovementSpeed() * 45;
     if (dist > 360) {
       this.vx = Math.cos(this.targetAimAngle) * speed;
       this.vy = Math.sin(this.targetAimAngle) * speed;
     } else if (dist < 220) {
-      // Çok yakınsa geri çekil
       this.vx = -Math.cos(this.targetAimAngle) * speed;
       this.vy = -Math.sin(this.targetAimAngle) * speed;
     } else {
-      // Yan hareket (Strafe)
       const strafeAngle = this.targetAimAngle + Math.PI / 2;
       this.vx = Math.cos(strafeAngle) * (speed * 0.6);
       this.vy = Math.sin(strafeAngle) * (speed * 0.6);
     }
 
-    // Sürekli ateş
     this.shoot(bulletPool, onShootSound);
   }
 
   private handleFleeState(nearbyEntities: Entity[], player: Player, _dt: number): void {
-    // Can %50'yi geçerse normale dön
     if (this.health / this.maxHealth > 0.5) {
       this.state = 'wander';
       return;
     }
 
-    // En yakın tehdidi belirle
     let threat: Entity | null = player.active ? player : null;
     let minDist = threat ? Math.hypot(player.x - this.x, player.y - this.y) : Infinity;
 
@@ -229,10 +229,8 @@ export class Bot extends Player {
       const awayAngle = Math.atan2(this.y - threat.y, this.x - threat.x);
       this.vx = Math.cos(awayAngle) * speed;
       this.vy = Math.sin(awayAngle) * speed;
-      // Kaçarken arkaya doğru nişan al
       this.targetAimAngle = Math.atan2(threat.y - this.y, threat.x - this.x);
     } else {
-      // Tehdit yoksa rastgele uzaklaş
       this.vx = Math.cos(this.wanderAngle) * speed;
       this.vy = Math.sin(this.wanderAngle) * speed;
     }
@@ -255,11 +253,9 @@ export class Bot extends Player {
     return closest;
   }
 
-  // Bot Statlarını Akıllıca Dağıt
   private autoUpgradeStats(): void {
     if (this.availablePoints <= 0) return;
 
-    // Öncelikli stat listesi
     const statPool = [
       'bullet_damage',
       'bullet_penetration',
@@ -279,7 +275,6 @@ export class Bot extends Player {
     }
   }
 
-  // Bot Sınıfını Seviyeye Göre Evrimleştir
   private autoEvolveClass(): void {
     const available = getAvailableEvolutions(this.currentClass.id, this.level);
     if (available.length > 0) {

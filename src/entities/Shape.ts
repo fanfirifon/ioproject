@@ -1,6 +1,25 @@
 import { Entity } from './Entity';
 import { ShapeTypeConfig } from '../config/ShapeData';
 
+// Önceden hesaplanmış birim poligon köşe noktaları (Sıfır trigonometri maliyeti)
+const POLYGON_VERTICES: Record<number, { x: number; y: number }[]> = {
+  3: [ // Üçgen
+    { x: Math.cos(-Math.PI / 2), y: Math.sin(-Math.PI / 2) },
+    { x: Math.cos(-Math.PI / 2 + (Math.PI * 2 / 3)), y: Math.sin(-Math.PI / 2 + (Math.PI * 2 / 3)) },
+    { x: Math.cos(-Math.PI / 2 + (Math.PI * 4 / 3)), y: Math.sin(-Math.PI / 2 + (Math.PI * 4 / 3)) },
+  ],
+  4: [ // Kare
+    { x: Math.cos(-Math.PI / 4), y: Math.sin(-Math.PI / 4) },
+    { x: Math.cos(Math.PI / 4), y: Math.sin(Math.PI / 4) },
+    { x: Math.cos(Math.PI * 3 / 4), y: Math.sin(Math.PI * 3 / 4) },
+    { x: Math.cos(-Math.PI * 3 / 4), y: Math.sin(-Math.PI * 3 / 4) },
+  ],
+  5: Array.from({ length: 5 }, (_, i) => {
+    const angle = (Math.PI * 2 / 5) * i - Math.PI / 2;
+    return { x: Math.cos(angle), y: Math.sin(angle) };
+  }),
+};
+
 export class Shape extends Entity {
   public shapeType: string;
   public sides: number;
@@ -25,8 +44,7 @@ export class Shape extends Entity {
     this.xpValue = config.xpValue;
     this.bodyDamage = config.damage;
     this.rotation = Math.random() * Math.PI * 2;
-    // Yavaş dönüş hızı
-    this.rotationSpeed = (Math.random() - 0.5) * (config.type === 'Alpha_Pentagon' ? 0.3 : 0.8);
+    this.rotationSpeed = (Math.random() - 0.5) * (config.type === 'Alpha_Pentagon' ? 0.3 : 0.6);
   }
 
   public applyKnockback(vx: number, vy: number): void {
@@ -37,22 +55,26 @@ export class Shape extends Entity {
   public override update(dt: number): void {
     if (!this.active) return;
 
-    // Hasar flaş süresini azalt
     if (this.damageFlashTimer > 0) {
       this.damageFlashTimer -= dt;
     }
 
-    // Yavaş rotasyon
     this.rotation += this.rotationSpeed * dt;
 
-    // Geri tepme hareketi ve sürtünme
-    this.x += this.kbVx * dt;
-    this.y += this.kbVy * dt;
-    this.kbVx *= Math.pow(0.85, dt * 60);
-    this.kbVy *= Math.pow(0.85, dt * 60);
+    // Sadece hareket varsa fizik hesapla (CPU optimizasyonu)
+    if (this.kbVx !== 0 || this.kbVy !== 0) {
+      this.x += this.kbVx * dt;
+      this.y += this.kbVy * dt;
 
-    // Harita sınırları kontrolü
-    this.clampToMap();
+      const friction = Math.max(0, 1 - 10 * dt);
+      this.kbVx *= friction;
+      this.kbVy *= friction;
+
+      if (Math.abs(this.kbVx) < 0.1) this.kbVx = 0;
+      if (Math.abs(this.kbVy) < 0.1) this.kbVy = 0;
+
+      this.clampToMap();
+    }
   }
 
   public override render(ctx: CanvasRenderingContext2D): void {
@@ -62,7 +84,6 @@ export class Shape extends Entity {
     ctx.translate(this.x, this.y);
     ctx.rotate(this.rotation);
 
-    // Hasar flaşı: Beyaz, normalde şekil rengi
     if (this.damageFlashTimer > 0) {
       ctx.fillStyle = '#ffffff';
       ctx.strokeStyle = '#ffffff';
@@ -74,24 +95,36 @@ export class Shape extends Entity {
     ctx.lineWidth = Math.max(2.5, this.radius * 0.12);
     ctx.lineJoin = 'round';
 
+    const vertices = POLYGON_VERTICES[this.sides];
     ctx.beginPath();
-    for (let i = 0; i < this.sides; i++) {
-      const angle = (Math.PI * 2 / this.sides) * i - Math.PI / 2;
-      const px = this.radius * Math.cos(angle);
-      const py = this.radius * Math.sin(angle);
-      if (i === 0) {
-        ctx.moveTo(px, py);
-      } else {
-        ctx.lineTo(px, py);
+
+    if (vertices) {
+      for (let i = 0; i < vertices.length; i++) {
+        const v = vertices[i]!;
+        const px = this.radius * v.x;
+        const py = this.radius * v.y;
+        if (i === 0) {
+          ctx.moveTo(px, py);
+        } else {
+          ctx.lineTo(px, py);
+        }
+      }
+    } else {
+      for (let i = 0; i < this.sides; i++) {
+        const angle = (Math.PI * 2 / this.sides) * i - Math.PI / 2;
+        const px = this.radius * Math.cos(angle);
+        const py = this.radius * Math.sin(angle);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
       }
     }
+
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
     ctx.restore();
 
-    // Sağlık çubuğu (Hasar aldığında başının üstünde)
     this.drawHealthBar(ctx);
   }
 }
