@@ -62,6 +62,42 @@ export const SHAPE_TYPES: ShapeTypeConfig[] = [
     spawnWeight: 1,
     centerOnly: true,
   },
+  {
+    type: 'Buff_Damage',
+    name: 'Hasar Buff',
+    sides: 6,
+    color: '#ef4444',
+    stroke: '#b91c1c',
+    size: 30,
+    health: 300,
+    xpValue: 300,
+    damage: 15,
+    spawnWeight: 2,
+  },
+  {
+    type: 'Buff_Speed',
+    name: 'Hız Buff',
+    sides: 6,
+    color: '#06b6d4',
+    stroke: '#0891b2',
+    size: 30,
+    health: 300,
+    xpValue: 300,
+    damage: 15,
+    spawnWeight: 2,
+  },
+  {
+    type: 'Buff_Regen',
+    name: 'Yenilenme Buff',
+    sides: 6,
+    color: '#10b981',
+    stroke: '#059669',
+    size: 30,
+    health: 300,
+    xpValue: 300,
+    damage: 15,
+    spawnWeight: 2,
+  }
 ];
 
 export function getRandomShapeType(isCenter: boolean = false): ShapeTypeConfig {

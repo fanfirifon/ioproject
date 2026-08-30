@@ -111,6 +111,15 @@ export class CollisionSystem {
 
             if (shapeDied) {
               this.awardXP(char, shape.xpValue, player);
+              
+              if (shape.shapeType.startsWith('Buff_')) {
+                char.activeBuffs[shape.shapeType] = 15.0;
+                if (char === player) {
+                  const buffName = shape.shapeType.split('_')[1];
+                  this.particles.addFloatingText(char.x, char.y - 65, `${buffName.toUpperCase()} BUFF!`, shape.color, 18);
+                }
+              }
+
               if (char === player || Math.hypot(shape.x - player.x, shape.y - player.y) < 600) {
                 this.particles.emitShapeBreak(shape.x, shape.y, shape.color, shape.strokeColor, shape.sides, 6, shape.radius);
                 if (char === player) {
@@ -180,6 +189,15 @@ export class CollisionSystem {
         const s = target as Shape;
         if (owner) {
           this.awardXP(owner, s.xpValue, player);
+
+          // Buff kontrolü
+          if (s.shapeType.startsWith('Buff_')) {
+            owner.activeBuffs[s.shapeType] = 15.0; // 15 saniye aktif kalır
+            if (owner === player) {
+              const buffName = s.shapeType.split('_')[1];
+              this.particles.addFloatingText(owner.x, owner.y - 65, `${buffName.toUpperCase()} BUFF!`, s.color, 18);
+            }
+          }
         }
         if (isPlayerInvolved || Math.hypot(s.x - player.x, s.y - player.y) < 600) {
           this.particles.emitShapeBreak(s.x, s.y, s.color, s.strokeColor, s.sides, 6, s.radius);

@@ -8,20 +8,20 @@ export interface StatAttribute {
   color: string;
 }
 
-// GENİŞ VE RAHAT ARENA (6000 x 6000 - 144 FPS Süper Akıcı & Bol Farm Alanı)
+// DEVASA ARENA (10000 x 10000 - 100 Level için Büyük Farm Alanı)
 export const MAP = {
-  WIDTH: 6000,
-  HEIGHT: 6000,
+  WIDTH: 10000,
+  HEIGHT: 10000,
   GRID_SIZE: 100,
-  CENTER_ZONE_RADIUS: 750,
+  CENTER_ZONE_RADIUS: 900,
   BORDER_PUSH_FORCE: 4.0,
 };
 
 export const PLAYER_CONFIG = {
   RADIUS: 24,
-  MAX_LEVEL: 45,
-  XP_FORMULA_MULTIPLIER: 15,
-  XP_FORMULA_EXPONENT: 1.65,
+  MAX_LEVEL: 100,
+  XP_FORMULA_MULTIPLIER: 16,
+  XP_FORMULA_EXPONENT: 1.55,
   KILL_XP_REWARD_PERCENT: 0.5,
   REGEN_DELAY_MS: 2800,
   BARREL_COLOR: '#334155',
@@ -116,10 +116,10 @@ export const COLOR_PALETTE = [
 ];
 
 export const BOT_CONFIG = {
-  COUNT: 10,
-  VISION_RANGE: 340, // Oyuncuyu uzaktan rahatsız etmez
-  FARM_RANGE: 360,
-  FLEE_HP_RATIO: 0.45, // Canı azalınca hemen kaçar
+  COUNT: 18,
+  VISION_RANGE: 400, // Biraz daha geniş görüş
+  FARM_RANGE: 400,
+  FLEE_HP_RATIO: 0.45,
   RESPAWN_DELAY_MIN_MS: 5000,
   RESPAWN_DELAY_MAX_MS: 10000,
   BOT_NAMES: [
@@ -130,8 +130,8 @@ export const BOT_CONFIG = {
 };
 
 export const SHAPE_CONFIG = {
-  MAX_ENTITIES: 220, // İdeal farm yoğunluğu & sıfır gecikme
-  RESPAWN_BATCH: 8,
+  MAX_ENTITIES: 480, // Büyük haritada bol xp
+  RESPAWN_BATCH: 15,
   RESPAWN_INTERVAL_MS: 400,
 };
 

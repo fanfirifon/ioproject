@@ -54,8 +54,11 @@ export class Player extends Entity {
   public recoilVx: number = 0;
   public recoilVy: number = 0;
 
-  // Doğuş Koruma Kalkanı (Spawn Shield - 3.5 sn hasar almaz)
+  // Doğuş Koruma Kalkanı
   public invulnerableTimer: number = 3.5;
+
+  // Aktif Buff'lar: { buffTürü: kalanSüre(saniye) }
+  public activeBuffs: Record<string, number> = {};
 
   constructor(id: string, x: number, y: number, name: string = 'Survivor', color: string = '#3b82f6') {
     super(id, x, y, PLAYER_CONFIG.RADIUS, 'player');
@@ -75,7 +78,9 @@ export class Player extends Entity {
   // Efektif Stat Hesaplayıcıları
   public getEffectiveMovementSpeed(): number {
     const base = STATS.find(s => s.id === 'movement_speed')!;
-    return base.base + this.stats.movement_speed * base.per_point;
+    let val = base.base + this.stats.movement_speed * base.per_point;
+    if (this.activeBuffs['Buff_Speed']) val *= 1.5; // %50 Hız Bonusu
+    return val;
   }
 
   public getEffectiveBulletSpeed(): number {
@@ -85,7 +90,9 @@ export class Player extends Entity {
 
   public getEffectiveBulletDamage(): number {
     const base = STATS.find(s => s.id === 'bullet_damage')!;
-    return base.base + this.stats.bullet_damage * base.per_point;
+    let val = base.base + this.stats.bullet_damage * base.per_point;
+    if (this.activeBuffs['Buff_Damage']) val *= 2.0; // %100 Hasar Bonusu
+    return val;
   }
 
   public getEffectiveBulletPenetration(): number {
@@ -100,12 +107,15 @@ export class Player extends Entity {
 
   public getEffectiveMaxHealth(): number {
     const base = STATS.find(s => s.id === 'max_health')!;
-    return base.base + this.stats.max_health * base.per_point;
+    // Seviyeye bağlı ekstra can (+2 her seviyede)
+    return base.base + (this.level * 2) + this.stats.max_health * base.per_point;
   }
 
   public getEffectiveHealthRegen(): number {
     const base = STATS.find(s => s.id === 'health_regen')!;
-    return base.base + this.stats.health_regen * base.per_point;
+    let val = base.base + this.stats.health_regen * base.per_point;
+    if (this.activeBuffs['Buff_Regen']) val *= 5.0; // 5x Can Yenileme
+    return val;
   }
 
   public getEffectiveBodyDamage(): number {
@@ -160,6 +170,7 @@ export class Player extends Entity {
       this.xp -= this.xpToNextLevel;
       this.level++;
       this.availablePoints++;
+      this.updateMaxHealth(); // Seviye atlayınca canı güncelle
       this.calculateXpToNextLevel();
       leveledUp = true;
     }
@@ -281,6 +292,16 @@ export class Player extends Entity {
     // Doğuş kalkan süresi
     if (this.invulnerableTimer > 0) {
       this.invulnerableTimer -= dt;
+    }
+
+    // Buff sürelerini güncelle
+    for (const buff in this.activeBuffs) {
+      if (this.activeBuffs[buff]! > 0) {
+        this.activeBuffs[buff]! -= dt;
+        if (this.activeBuffs[buff]! <= 0) {
+          delete this.activeBuffs[buff];
+        }
+      }
     }
 
     // Hasar flaşı süresi

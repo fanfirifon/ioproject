@@ -34,6 +34,13 @@
   }
 }
 
+/* Hide fullscreen on mobile */
+@media (pointer: coarse) {
+  #btnFullscreenToggle {
+    display: none !important;
+  }
+}
+
 /* Phone rotate animation */
 @keyframes rotatePhone {
   0% {

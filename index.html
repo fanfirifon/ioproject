@@ -56,93 +56,89 @@
         Telefonunuzu Yatay Çevirin
       </h2>
       <p class="text-slate-400 max-w-xs text-xs sm:text-sm leading-relaxed">
-        SurvIO en iyi kontrol hassasiyeti ve geniş görüş alanı için yatay modda oynanır.
-      </p>
-    </div>
-
+        SurvIO en iyi kontrol hassasiyeti ve geniş görüş alanı için yatay modda oynanır
     <!-- MODERN LOGIN / LOBBY EKRANI (MOBİL YATAY VE MASAÜSTÜ İÇİN 100% UYUMLU KART) -->
     <div
       id="loginOverlay"
-      class="fixed inset-0 z-40 bg-[#070a12]/85 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
+      class="fixed inset-0 z-40 bg-[#06080e]/95 backdrop-blur-xl flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
     >
       <div
-        class="bg-[#0f172a]/95 border border-slate-700/70 rounded-2xl sm:rounded-3xl p-3 sm:p-6 max-w-xl w-full shadow-2xl shadow-black flex flex-col gap-3 relative overflow-hidden backdrop-blur-2xl max-h-[96dvh] overflow-y-auto"
+        class="bg-[#0b101a] border border-slate-800 rounded-xl sm:rounded-2xl p-4 sm:p-8 max-w-[640px] w-full shadow-2xl flex flex-col gap-5 relative overflow-hidden"
       >
-        <!-- Arka Plan Işık Efektleri -->
-        <div class="absolute -top-20 -left-20 w-40 h-40 bg-sky-500/15 rounded-full blur-3xl pointer-events-none"></div>
-        <div class="absolute -bottom-20 -right-20 w-40 h-40 bg-indigo-500/15 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="text-center w-full pb-2 border-b border-slate-800/50">
+          <h1 class="text-4xl sm:text-5xl font-black tracking-tighter text-white uppercase italic">
+            Surv<span class="text-sky-500">.io</span>
+          </h1>
+          <p class="text-slate-500 text-xs sm:text-sm font-semibold tracking-widest mt-1">THE ULTIMATE ARENA</p>
+        </div>
 
-        <!-- 2 Sütunlu Yatay Düzen (Mobilde ve Masaüstünde Tam Ekran Uyumlu) -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 items-center">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-2">
           
-          <!-- Sol Sütun: Başlık, Canlı Tank ve Karakter Ayarları -->
-          <div class="flex flex-col items-center sm:items-start gap-2.5 text-center sm:text-left">
-            <div class="flex items-center gap-2">
-              <span class="text-2xl sm:text-3xl">🛡️</span>
-              <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white flex items-center">
-                Surv<span class="text-sky-400">IO</span>
-              </h1>
-            </div>
-
-            <!-- Canlı Tank Önizleme ve İsim Girişi -->
-            <div class="flex items-center gap-3 w-full">
-              <div class="relative w-14 h-14 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-center shadow-inner shrink-0">
-                <div class="relative w-7 h-7 flex items-center justify-center">
-                  <div class="absolute right-[-7px] w-4 h-2 bg-slate-600 border border-slate-900 rounded-sm"></div>
-                  <div id="tankPreviewBody" class="w-7 h-7 rounded-full bg-sky-500 border-2 border-slate-950 z-10 transition-colors shadow-md shadow-sky-500/40"></div>
-                </div>
-              </div>
-
-              <div class="flex-1 text-left">
-                <label for="usernameInput" class="text-[10px] font-bold text-slate-300 uppercase tracking-wider block mb-1">
-                  Oyuncu Adı
-                </label>
-                <input
-                  id="usernameInput"
-                  type="text"
-                  maxlength="15"
-                  value="Survivor"
-                  placeholder="İsminizi yazın..."
-                  class="w-full bg-slate-900/90 border border-slate-700/80 focus:border-sky-400 rounded-lg px-3 py-1.5 text-white font-bold text-xs outline-none transition-all placeholder-slate-500 shadow-inner"
-                />
-              </div>
-            </div>
-
-            <!-- Renk Seçim Paleti -->
-            <div class="w-full text-left">
-              <label class="text-[10px] font-bold text-slate-300 uppercase tracking-wider block mb-1">
-                Gövde Rengi
+          <!-- Sol Sütun: Form -->
+          <div class="flex flex-col gap-4">
+            
+            <div>
+              <label for="usernameInput" class="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1.5 ml-1">
+                Kullanıcı Adı
               </label>
-              <div id="colorPalette" class="grid grid-cols-8 gap-1.5 w-full">
-                <!-- JS ile doldurulur -->
-              </div>
+              <input
+                type="text"
+                id="usernameInput"
+                maxlength="15"
+                placeholder="İsimsiz"
+                class="w-full bg-[#131b2c] text-white px-3.5 py-2.5 rounded-lg border border-slate-700/60 focus:border-sky-500 focus:ring-1 focus:ring-sky-500/50 outline-none text-sm sm:text-base font-bold transition-all placeholder:text-slate-600 shadow-inner"
+              />
             </div>
-          </div>
 
-          <!-- Sağ Sütun: Kontroller ve Başla Butonu -->
-          <div class="flex flex-col justify-between gap-2.5 h-full">
-            <!-- Kontroller Bilgi Kartı -->
-            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-2.5 text-[10.5px] text-slate-400 space-y-1 text-left">
-              <div class="grid grid-cols-2 gap-x-2 text-slate-300">
-                <div><b class="text-white">WASD:</b> Hareket</div>
-                <div><b class="text-white">Fare:</b> Nişan & Ateş</div>
-                <div><b class="text-white">1 - 8:</b> Stat Yükselt</div>
-                <div><b class="text-white">E / C:</b> Oto Ateş/Dönüş</div>
-              </div>
-              <div class="text-[9.5px] text-sky-400/90 pt-0.5">
-                💡 6000x6000 Arena: Çevrimiçi oyuncularla kapış & kasıl!
+            <div>
+              <label class="text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1.5 ml-1">
+                Renk Seçimi
+              </label>
+              <div id="colorPickerContainer" class="flex flex-wrap gap-1.5 bg-[#131b2c] p-2 rounded-lg border border-slate-700/60 shadow-inner">
+                <!-- Renkler JS ile dolacak -->
               </div>
             </div>
 
-            <!-- Oyuna Başla Butonu -->
             <button
               id="btnStartGame"
-              type="button"
-              class="w-full py-2.5 sm:py-3 px-4 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-black text-sm sm:text-base uppercase tracking-wider shadow-lg shadow-sky-500/25 active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-2 shrink-0"
+              class="w-full bg-sky-600 hover:bg-sky-500 active:bg-sky-700 text-white font-black text-sm sm:text-lg py-3 rounded-lg border-b-4 border-sky-800 hover:border-sky-700 active:border-b-0 active:translate-y-1 transition-all uppercase tracking-widest shadow-[0_0_15px_rgba(2,132,199,0.4)] mt-2"
             >
-              <span>⚔️</span>
-              <span>Arenaya Başla</span>
+              Savaşa Katıl
             </button>
+          </div>
+
+          <!-- Sağ Sütun: Kurallar / Modlar -->
+          <div class="bg-[#131b2c] border border-slate-700/60 rounded-lg p-4 flex flex-col justify-between shadow-inner">
+            <div>
+              <h3 class="text-slate-300 font-black text-xs sm:text-sm uppercase tracking-wider border-b border-slate-700/60 pb-2 mb-3">
+                Nasıl Oynanır?
+              </h3>
+              <ul class="text-slate-400 text-xs sm:text-sm space-y-2.5 font-medium">
+                <li class="flex items-start gap-2">
+                  <span class="text-sky-500 font-bold">WASD</span>
+                  <span>Hareket et ve düşmanlardan kaçın.</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-sky-500 font-bold">Fare</span>
+                  <span>Nişan al ve sol tık ile ateş et.</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-amber-500 font-bold">E / C</span>
+                  <span>Otomatik ateş (E) veya dönüş (C).</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-rose-500 font-bold">Level</span>
+                  <span>Seviye 15, 30, 45, 60, 80'de evrimleş.</span>
+                </li>
+              </ul>
+            </div>
+            
+            <div class="mt-4 pt-3 border-t border-slate-700/60 text-center">
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-black uppercase tracking-wider">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                Sunucu Aktif
+              </span>
+            </div>
           </div>
 
         </div>

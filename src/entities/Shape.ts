@@ -18,6 +18,10 @@ const POLYGON_VERTICES: Record<number, { x: number; y: number }[]> = {
     const angle = (Math.PI * 2 / 5) * i - Math.PI / 2;
     return { x: Math.cos(angle), y: Math.sin(angle) };
   }),
+  6: Array.from({ length: 6 }, (_, i) => {
+    const angle = (Math.PI * 2 / 6) * i;
+    return { x: Math.cos(angle), y: Math.sin(angle) };
+  }),
 };
 
 export class Shape extends Entity {

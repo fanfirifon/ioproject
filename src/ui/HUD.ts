@@ -50,11 +50,16 @@ export class HUD {
     // 3. Sol Üst: Çok Oyunculu Durum Rozeti (Online / Bot Sayısı)
     this.drawServerStatusBadge(ctx, onlineCount, botCount);
 
-    // 4. Alt Orta: XP ve Seviye Çubuğu
+    // 4. Alt Orta: Sağlık Barı (XP Barının Üstünde)
+    this.drawHealthBar(ctx, player, screenWidth, screenHeight);
+
+    // 5. Alt Orta: XP ve Seviye Çubuğu
     this.drawXPBar(ctx, player, screenWidth, screenHeight);
 
-    // 5. Sol Alt: 8 Stat Geliştirme Paneli
-    this.drawStatPanel(ctx, player, screenHeight);
+    // 6. Sol Alt: 8 Stat Geliştirme Paneli (Sadece Puan Varsa)
+    if (player.availablePoints > 0) {
+      this.drawStatPanel(ctx, player, screenHeight);
+    }
 
     // 6. Sol: Kill Feed (Leş Bildirimleri)
     this.drawKillFeed(ctx, killFeed);
@@ -227,14 +232,67 @@ export class HUD {
     ctx.restore();
   }
 
-  // 4. STAT GELİŞTİRME PANELİ (SOL ALT - Mobilde Kompakt)
+  // 4. SAĞLIK BARI
+  private drawHealthBar(ctx: CanvasRenderingContext2D, player: Player, screenWidth: number, screenHeight: number): void {
+    const isSmall = screenHeight < 520;
+    const barWidth = Math.min(isSmall ? 260 : 360, screenWidth - (isSmall ? 180 : 300));
+    const barHeight = isSmall ? 14 : 18;
+    const x = (screenWidth - barWidth) / 2;
+    // XP Bar'ın tam üstüne yerleştir (Geliştirme rozeti y - 10 civarındaydı, onun da üstüne)
+    const yOffset = player.availablePoints > 0 ? (isSmall ? 40 : 50) : (isSmall ? 30 : 42);
+    const y = screenHeight - yOffset;
+
+    const health = player.health;
+    const maxHealth = player.maxHealth;
+    const progress = Math.max(0, Math.min(1, health / maxHealth));
+
+    ctx.save();
+    // Arka Plan
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.strokeStyle = 'rgba(51, 65, 85, 0.8)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(x, y, barWidth, barHeight, isSmall ? 6 : 9);
+    ctx.fill();
+    ctx.stroke();
+
+    // Can İlerleme Dolgusu
+    if (progress > 0) {
+      const grad = ctx.createLinearGradient(x, y, x + barWidth * progress, y);
+      grad.addColorStop(0, '#059669'); // dark emerald
+      grad.addColorStop(1, '#34d399'); // light emerald
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(x + 2, y + 2, (barWidth - 4) * progress, barHeight - 4, isSmall ? 4 : 7);
+      ctx.fill();
+    }
+
+    // Can Metni
+    ctx.font = isSmall ? '800 8.5px "Plus Jakarta Sans", sans-serif' : '800 10px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2;
+
+    const hpLabel = `${Math.floor(health)} / ${Math.floor(maxHealth)} HP`;
+    ctx.strokeText(hpLabel, x + barWidth / 2, y + barHeight / 2);
+    ctx.fillText(hpLabel, x + barWidth / 2, y + barHeight / 2);
+
+    ctx.restore();
+  }
+
+  // 5. STAT GELİŞTİRME PANELİ (SOL ALT - Mobilde Kompakt)
   private drawStatPanel(ctx: CanvasRenderingContext2D, player: Player, screenHeight: number): void {
     const isSmall = screenHeight < 520;
-    const rowHeight = isSmall ? 13 : 18;
-    const panelWidth = isSmall ? 185 : 230;
-    const panelHeight = STATS.length * rowHeight + (isSmall ? 6 : 10);
-    const x = isSmall ? 8 : 14;
-    const y = screenHeight - panelHeight - (isSmall ? 8 : 16);
+    // Satır yüksekliğini mobilde 24 yapıp tıklamayı kolaylaştır
+    const rowHeight = isSmall ? 24 : 20;
+    const panelWidth = isSmall ? 220 : 250;
+    const panelHeight = STATS.length * rowHeight + (isSmall ? 8 : 12);
+    // Y pozisyonunu biraz daha yukarı al (joystick çakışmasını önle)
+    const x = isSmall ? 8 : 16;
+    const y = screenHeight - panelHeight - (isSmall ? 75 : 20);
 
     this.statButtonHitboxes = [];
 
@@ -253,52 +311,53 @@ export class HUD {
     const hasPoints = player.availablePoints > 0;
 
     STATS.forEach((stat, idx) => {
-      const ry = (isSmall ? 3 : 6) + idx * rowHeight;
+      const ry = (isSmall ? 4 : 6) + idx * rowHeight;
       const points = player.stats[stat.id] || 0;
 
       // 1. Kısayol Tuşu & İsim
-      ctx.font = isSmall ? '700 7.5px "Plus Jakarta Sans", sans-serif' : '700 9px "Plus Jakarta Sans", sans-serif';
+      ctx.font = isSmall ? '800 9px "Plus Jakarta Sans", sans-serif' : '700 10px "Plus Jakarta Sans", sans-serif';
       ctx.textAlign = 'left';
       ctx.fillStyle = stat.color;
-      ctx.fillText(`[${stat.key}] ${stat.name}`, 6, ry + (isSmall ? 9 : 12));
+      ctx.fillText(`[${stat.key}] ${stat.name}`, 8, ry + (isSmall ? 14 : 12));
 
       // 2. 10 Basamaklı Stat Barı
-      const barStartX = isSmall ? 95 : 118;
-      const segWidth = isSmall ? 5.5 : 7;
-      const segSpacing = isSmall ? 1.5 : 2;
-      const segHeight = isSmall ? 8 : 11;
+      const barStartX = isSmall ? 110 : 125;
+      const segWidth = isSmall ? 6 : 7.5;
+      const segSpacing = isSmall ? 2 : 2.5;
+      const segHeight = isSmall ? 10 : 12;
 
       for (let s = 0; s < 10; s++) {
         const sx = barStartX + s * (segWidth + segSpacing);
         const isFilled = s < points;
 
         ctx.fillStyle = isFilled ? stat.color : 'rgba(51, 65, 85, 0.5)';
-        ctx.fillRect(sx, ry + (isSmall ? 2 : 3), segWidth, segHeight);
+        ctx.fillRect(sx, ry + (isSmall ? 5 : 3), segWidth, segHeight);
       }
 
-      // 3. [+] Yükseltme Butonu
-      const btnX = barStartX + 10 * (segWidth + segSpacing) + 3;
-      const btnY = ry + 1;
-      const btnSize = isSmall ? 10 : 13;
+      // 3. [+] Yükseltme Butonu - Mobilde çok büyük (hitbox)
+      const btnX = barStartX + 10 * (segWidth + segSpacing) + 2;
+      const btnY = ry + (isSmall ? 1 : 0);
+      const btnSize = isSmall ? 20 : 16;
 
       if (points < 10 && hasPoints) {
-        ctx.fillStyle = '#facc15';
+        ctx.fillStyle = '#10b981';
         ctx.beginPath();
-        ctx.roundRect(btnX, btnY, btnSize, btnSize, 2);
+        ctx.roundRect(btnX, btnY, btnSize, btnSize, 4);
         ctx.fill();
 
-        ctx.font = isSmall ? '900 9px "Plus Jakarta Sans", sans-serif' : '900 11px "Plus Jakarta Sans", sans-serif';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = isSmall ? '900 14px monospace' : '900 12px monospace';
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#0f172a';
-        ctx.fillText('+', btnX + btnSize / 2, btnY + (isSmall ? 8 : 10.5));
+        ctx.textBaseline = 'middle';
+        ctx.fillText('+', btnX + btnSize / 2, btnY + btnSize / 2 + 1);
 
         this.statButtonHitboxes.push({
           statId: stat.id,
           statIndex: idx,
-          x: x + btnX - 3,
-          y: y + btnY - 2,
-          width: btnSize + 6,
-          height: btnSize + 4,
+          x: x + btnX,
+          y: y + btnY,
+          width: btnSize,
+          height: btnSize
         });
       }
     });
