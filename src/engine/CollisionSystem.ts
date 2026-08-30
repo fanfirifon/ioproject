@@ -115,7 +115,7 @@ export class CollisionSystem {
               if (shape.shapeType.startsWith('Buff_')) {
                 char.activeBuffs[shape.shapeType] = 15.0;
                 if (char === player) {
-                  const buffName = shape.shapeType.split('_')[1];
+                  const buffName = shape.shapeType.split('_')[1] || 'BUFF';
                   this.particles.addFloatingText(char.x, char.y - 65, `${buffName.toUpperCase()} BUFF!`, shape.color, 18);
                 }
               }
@@ -194,7 +194,7 @@ export class CollisionSystem {
           if (s.shapeType.startsWith('Buff_')) {
             owner.activeBuffs[s.shapeType] = 15.0; // 15 saniye aktif kalır
             if (owner === player) {
-              const buffName = s.shapeType.split('_')[1];
+              const buffName = s.shapeType.split('_')[1] || 'BUFF';
               this.particles.addFloatingText(owner.x, owner.y - 65, `${buffName.toUpperCase()} BUFF!`, s.color, 18);
             }
           }
