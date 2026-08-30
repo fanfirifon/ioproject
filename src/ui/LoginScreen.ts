@@ -11,7 +11,7 @@ export class LoginScreen {
   constructor() {
     this.overlay = document.getElementById('loginOverlay')!;
     this.usernameInput = document.getElementById('usernameInput') as HTMLInputElement;
-    this.colorPaletteContainer = document.getElementById('colorPalette')!;
+    this.colorPaletteContainer = (document.getElementById('colorPalette') || document.getElementById('colorPickerContainer')) as HTMLElement;
     this.btnStart = document.getElementById('btnStartGame') as HTMLButtonElement;
     this.tankPreviewBody = document.getElementById('tankPreviewBody');
 
@@ -27,6 +27,7 @@ export class LoginScreen {
   }
 
   private renderColorPalette(): void {
+    if (!this.colorPaletteContainer) return;
     this.colorPaletteContainer.innerHTML = '';
 
     COLOR_PALETTE.forEach((color, index) => {
